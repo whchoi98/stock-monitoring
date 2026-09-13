@@ -3,13 +3,14 @@
 Per-layer implementation reference docs for stock-monitoring. Each doc is bilingual (English / 한국어) and follows the same structure: Overview → Components → Key Decisions → Code Pointers → Cross-references.
 stock-monitoring의 계층별 구현 레퍼런스 문서. 모든 문서는 영어/한국어 병기이며 동일한 구조(개요 → 구성요소 → 주요 결정 → 코드 포인터 → 상호 참조)를 따른다.
 
-현행 기준은 React Router 7.18.3 및 2026-09-13 운영 반영이다. 전체 탐색은 [문서 안내](../README.md), 변경 요약은 [품질 개선 기록](../quality-upgrade-2026-09-13.md), 운영 증거는 [배포 기록](../deployments/2026-09-13-router7-quality-upgrade.md)을 참조한다.
+현행 기준은 React Router 7.18.3 및 2026-09-13 운영 반영이다. 전체 탐색은 [문서 안내](../README.md), 변경 요약은 [품질 개선 기록](../quality-upgrade-2026-09-13.md), 운영 증거는 [배포 기록](../deployments/2026-09-13-universe-100.md)을 참조한다.
 
 <!-- AUTO-MANAGED:references -->
 | Layer | Doc | Scope / 범위 |
 |---|---|---|
 | Infrastructure | [infrastructure.md](infrastructure.md) | CloudFront → ALB → Fargate(ARM64) 런타임 토폴로지, Dockerfile, CloudWatch 알람, 스모크 테스트 |
 | Data | [data.md](data.md) | L1(메모리) + L2(DynamoDB) 계층 캐시, single-flight 락, TTL 표, 가격 오버레이, 스케줄러 선제 갱신 |
+| Stock universe | [stock-universe.md](stock-universe.md) | 미국 100·한국 100기업, 선정 기준, 거래소·기업명 출처, 기존 심볼 별칭 |
 | API | [api.md](api.md) | FastAPI 라우트 전체, envelope 규약, AI 라우트의 SSE 구조(phase/delta/final·하트비트·선점자/팔로워), 심볼 유니버스 검증, 고정 오류 문구, SPA 서빙 |
 | IaC | [iac.md](iac.md) | CDK v2 단일 스택, VPC lookup pin, 오리진 시크릿, origin request policy, 최소 권한 IAM |
 | Frontend | [frontend.md](frontend.md) | React 19·Router 7.18.3 SPA, URL 시장 선택, 시세 필터·CSV·밀도, 취소 가능한 GET·양 시장 폴링·전 화면 알림, 한글·IME 검색, 기사 입력·AI SSE, 브라우저 상태, PWA, strict 타입·Playwright 검증 |

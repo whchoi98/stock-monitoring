@@ -4,9 +4,9 @@
  * The symbol-search combobox in the command bar: `⌘K`/`Ctrl+K`/`/` focuses it, typing filters by symbol and name,
  * ↑↓ selects and Enter opens the stock screen — the terminal's primary way in.
  *
- * 유니버스(US 50 + KR 50)는 **포커스한 뒤에만** 가져온다 (`useSymbolUniverse(focused)`) — 대시보드에서는 시세 표가
+ * 유니버스(US 100 + KR 100)는 **포커스한 뒤에만** 가져온다 (`useSymbolUniverse(focused)`) — 대시보드에서는 시세 표가
  * 이미 채운 캐시를 그대로 읽고, 다른 화면에서는 검색을 열기 전까지 요청이 없다. 순위 규칙은 `lib/search.ts`.
- * The universe (US 50 + KR 50) loads **only after focus** (`useSymbolUniverse(focused)`): on the dashboard it reads
+ * The universe (US 100 + KR 100) loads **only after focus** (`useSymbolUniverse(focused)`): on the dashboard it reads
  * the cache the quote table already filled, elsewhere nothing is requested until the search opens. Ranking lives in
  * `lib/search.ts`.
  *

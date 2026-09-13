@@ -20,7 +20,7 @@ test.afterEach(async ({ page }) => {
 
 test('Korean filtering, export, reset and persistent density', async ({ page }) => {
   await page.goto('/?market=kr')
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   await expect(page.getByRole('button', { name: '한국', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await quotes(page).getByRole('searchbox', { name: '종목 검색' }).fill('ㅅㅅㅈㅈ')
   await expect(rows(page)).toHaveCount(1)
@@ -36,7 +36,7 @@ test('Korean filtering, export, reset and persistent density', async ({ page }) 
   expect(csv.trim().split('\r\n')).toHaveLength(2)
 
   await quotes(page).getByRole('button', { name: '시세 보기 초기화' }).click()
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   await quotes(page).getByRole('combobox', { name: '섹터', exact: true }).selectOption('Semiconductor')
   await quotes(page).getByRole('group', { name: '등락 필터' }).getByRole('button', { name: '하락' }).click()
   expect(await rows(page).count()).toBeGreaterThan(0)
@@ -67,14 +67,80 @@ test('watchlist holds both markets and survives detail/back navigation', async (
   await expect(rows(page)).toHaveCount(2)
 })
 
+test('each market exports all 100 companies including the final addition', async ({ page }) => {
+  for (const [market, lastSymbol, currency] of [['us', 'SO', 'USD'], ['kr', '004990.KS', 'KRW']]) {
+    await page.goto(`/?market=${market}`)
+    await expect(rows(page)).toHaveCount(100)
+    const downloadPromise = page.waitForEvent('download')
+    await quotes(page).getByRole('button', { name: 'CSV 내보내기' }).click()
+    const download = await downloadPromise
+    const csv = await readFile((await download.path())!, 'utf8')
+    expect(csv.trim().split('\r\n')).toHaveLength(101)
+    expect(csv).toContain(lastSymbol)
+    expect(csv).toContain(currency)
+  }
+})
+
+test('added companies are searchable, watchable and available for AI analysis', async ({ page }) => {
+  await page.goto('/')
+  await quotes(page).getByRole('searchbox', { name: '종목 검색' }).fill('서던 컴퍼니')
+  await expect(rows(page)).toHaveCount(1)
+  await quotes(page).getByRole('button', { name: 'SO 관심 추가' }).click()
+  await page.getByRole('button', { name: '한국', exact: true }).click()
+  await quotes(page).getByRole('searchbox', { name: '종목 검색' }).fill('롯데지주')
+  await expect(rows(page)).toHaveCount(1)
+  await quotes(page).getByRole('button', { name: '004990.KS 관심 추가' }).click()
+  await page.getByRole('button', { name: '관심', exact: true }).click()
+  await expect(rows(page)).toHaveCount(2)
+  await expect(quotes(page)).toContainText('서던 컴퍼니')
+  await expect(quotes(page)).toContainText('롯데지주')
+
+  const search = page.getByRole('combobox', { name: '종목 검색' })
+  await search.fill('롯데지주')
+  await page.getByRole('listbox', { name: '검색 결과' }).getByRole('option').click()
+  await expect(page).toHaveURL(/\/stocks\/004990\.KS$/)
+  await expect(page.locator('.price-chart canvas').first()).toBeVisible()
+  await page.getByRole('button', { name: 'AI 분석', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '테스트 분석 결과' })).toBeVisible()
+  expect(states.get(page)!.aiRequests).toBe(1)
+})
+
+test('legacy Korean bookmarks retain watchlists and fire a saved alert only once', async ({ page }) => {
+  const oldRequests: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('/api/stocks/259960.KQ')) oldRequests.push(request.url())
+  })
+  await page.addInitScript(() => {
+    if (localStorage.getItem('stock-monitoring:watchlist') === null) {
+      localStorage.setItem('stock-monitoring:watchlist', '["259960.KQ","259960.KS"]')
+      localStorage.setItem('stock-monitoring:alerts', JSON.stringify([
+        { id: 'legacy-pending', symbol: '259960.KQ', price: 1, direction: 'above', createdAt: 1 },
+        { id: 'legacy-fired', symbol: '323410.KQ', price: 1, direction: 'above', createdAt: 1, triggeredAt: 2, triggeredPrice: 2 },
+      ]))
+    }
+  })
+  await page.goto('/stocks/259960.KQ')
+  await expect(page.locator('.qh').getByRole('button', { name: '259960.KS 관심 해제' })).toBeVisible()
+  await expect(page.locator('.toast-link')).toHaveCount(1)
+  await expect(page.locator('.toast-link')).toHaveAttribute('href', '/stocks/259960.KS')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('stock-monitoring:alerts')!))
+  expect(saved[0]).toMatchObject({ id: 'legacy-pending', symbol: '259960.KS', price: 1 })
+  expect(saved[0].triggeredAt).toBeGreaterThan(2)
+  expect(saved[1]).toMatchObject({ id: 'legacy-fired', symbol: '323410.KS', triggeredAt: 2, triggeredPrice: 2 })
+  await page.reload()
+  await expect(page.locator('.qh').getByRole('button', { name: '259960.KS 관심 해제' })).toBeVisible()
+  await expect(page.locator('.toast-link')).toHaveCount(0)
+  expect(oldRequests).toEqual([])
+})
+
 test('failed refresh retains rows; retry and offline state recover', async ({ page }) => {
   await page.goto('/')
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   states.get(page)!.failedMarkets.add('us')
   await page.getByRole('button', { name: '시장 데이터 새로고침' }).click()
   const notice = quotes(page).getByRole('status', { name: '데이터 갱신 안내' })
   await expect(notice).toBeVisible()
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   states.get(page)!.failedMarkets.clear()
   await notice.getByRole('button', { name: '다시 시도' }).click()
   await expect(notice).toBeHidden()
@@ -82,7 +148,7 @@ test('failed refresh retains rows; retry and offline state recover', async ({ pa
   await page.context().setOffline(true)
   await expect(page.getByText('오프라인', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '시장 데이터 새로고침' })).toBeDisabled()
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   await page.context().setOffline(false)
   await expect(page.getByText('오프라인', { exact: true })).toBeHidden()
 })
@@ -92,13 +158,13 @@ test('a cold market failure still permits switching to another market', async ({
   await page.goto('/')
   await expect(quotes(page).getByRole('alert')).toBeVisible()
   await page.getByRole('button', { name: '한국', exact: true }).click()
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   await expect(quotes(page).getByRole('alert')).toBeHidden()
 })
 
 test('skip link, command search and IME confirmation work from a non-Korean timezone', async ({ page }) => {
   await page.goto('/?market=kr')
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused()
   await page.keyboard.press('Enter')
@@ -159,7 +225,7 @@ test('pending Korean search distinguishes loading from no matches', async ({ pag
   const ready = new Promise<void>(resolve => { release = resolve })
   states.get(page)!.waitForMarket = market => market === 'kr' ? ready : Promise.resolve()
   await page.goto('/')
-  await expect(rows(page)).toHaveCount(50)
+  await expect(rows(page)).toHaveCount(100)
   const search = page.getByRole('combobox', { name: '종목 검색' })
   await search.fill('삼성전자')
   try {
@@ -223,7 +289,7 @@ for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/?market=kr')
-    await expect(rows(page)).toHaveCount(50)
+    await expect(rows(page)).toHaveCount(100)
     if (width < 600) {
       await expect(quotes(page).getByRole('button', { name: '전체 열 보기' })).toBeVisible()
       await expect(rows(page).first().locator('.cell-symbol')).toBeHidden()

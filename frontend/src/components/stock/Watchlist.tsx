@@ -44,9 +44,9 @@ export function Watchlist({ initialMarket, selected }: WatchlistProps) {
   }
 
   /*
-   * 현재 종목 행이 보이게 스크롤한다 — 50행 목록에서 강조 행이 화면 밖에 있으면 강조가 없는 것과 같다.
+   * 현재 종목 행이 보이게 스크롤한다 — 100행 목록에서 강조 행이 화면 밖에 있으면 강조가 없는 것과 같다.
    * jsdom에는 `scrollIntoView`가 없으므로 존재를 확인한다.
-   * Scroll the current row into view: in a 50-row list a highlight off-screen is no highlight. jsdom has no
+   * Scroll the current row into view: in a 100-row list a highlight off-screen is no highlight. jsdom has no
    * `scrollIntoView`, hence the guard.
    */
   useEffect(() => {

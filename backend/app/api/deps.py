@@ -24,9 +24,9 @@ logger = logging.getLogger(__name__)
 # 한국 종목 접미사 / Korean ticker suffixes
 KR_SUFFIXES = (".KS", ".KQ")
 
-# 라우트가 받아들이는 심볼 유니버스 (US 50 + KR 50).
+# 라우트가 받아들이는 심볼 유니버스 (US 100 + KR 100).
 # 캐시 키는 이 집합을 통과한 심볼로만 만들어지므로 계층 캐시의 키/락 맵도 함께 유한해진다.
-# Symbol universe accepted by the routes (US 50 + KR 50). Cache keys are only ever built from
+# Symbol universe accepted by the routes (US 100 + KR 100). Cache keys are only ever built from
 # symbols that pass this check, which is what keeps the tiered cache's key and lock maps finite.
 SYMBOL_UNIVERSE = frozenset(config.US_STOCKS) | frozenset(config.KR_STOCKS)
 
@@ -132,6 +132,9 @@ def resolve_symbol(symbol: str) -> str:
         HTTPException: 유니버스 밖 심볼은 404 / 404 for a symbol outside the universe.
     """
     normalized = symbol.strip().upper()
+    # 이전 거래소 오기만 명시적으로 교정한다. 임의 접미사는 추측하지 않는다.
+    # Correct only documented legacy exchange mistakes; never guess arbitrary suffixes.
+    normalized = config.LEGACY_SYMBOL_ALIASES.get(normalized, normalized)
     if normalized not in SYMBOL_UNIVERSE:
         raise HTTPException(status_code=404, detail=f"unknown symbol: {symbol}")
     return normalized

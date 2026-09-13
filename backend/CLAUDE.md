@@ -11,6 +11,8 @@ FastAPI app serving market data, news, and Bedrock AI analysis; also serves the 
 - `app/core/` — config, scheduler(백그라운드 갱신 루프), market_hours. `app/state.py`의 `AppState`가 `app.state.ctx`로 주입된다.
 
 ## 핵심 규칙 / Key Rules
+- **100+100 시세 / Expanded universe**: 시장당 단일 Yahoo quote HTTP 배치를 먼저 사용한다. 누락 종목만 기존 20초 요청 발행 예산 안에서 순차 history 폴백하며 60% 커버리지 하한을 유지한다. yfinance 1.5.2 인증 어댑터를 검증·고정했다. 배치 시총이 있으면 별도 조회하지 않는다. / Batch quotes/caps first, bounded serial fallback, no history concurrency.
+- **기존 심볼 / Legacy symbols**: `config.LEGACY_SYMBOL_ALIASES`의 5개만 `deps.resolve_symbol`에서 키 생성 전에 정규화한다. `detail_view`는 오래된 상세 캐시에도 최신 설정의 회사명·한글명·업종을 적용한다. / Explicit aliases and current catalog metadata over warm caches.
 - **Tiered cache + single-flight**: L1 → L2 → fetch → L2 stale fallback. 키별 락으로 콜드 키 동시 요청도 upstream fetch는 1회만. 락 맵은 in-flight 수에 비례해야 한다(`ai:article:{sha1(url)}`처럼 키 우주가 무한한 경우 존재).
 - **가격 오버레이 / Price overlay**: detail 캐시(`FUNDAMENTALS_TTL` 12h)의 price/change/change_pct/volume을 응답 시 `quotes:{market}` 캐시(스케줄러가 장중 45s/휴장 600s마다 재기록, 오버레이는 L1에서만 읽음)로 덮어쓴다 — 느린 펀더멘털 + 실시간 가격. `api/stocks.py`의 `overlay_live_price`. AI 분석(`api/ai.py`)도 오버레이된 detail을 쓴다(화면과 같은 가격으로 분석).
 - **AI 레이트리밋 키**: `CloudFront-Viewer-Address` 헤더 (XFF는 위조 가능 — 사용 금지). 3회/분/IP, `SlidingWindowLimiter`(단조 시계, 프로세스 로컬 — Fargate 태스크별 적용).
@@ -43,7 +45,7 @@ FastAPI app serving market data, news, and Bedrock AI analysis; also serves the 
 
 ## 명령 / Commands
 ```bash
-cd backend && .venv/bin/pytest -q   # 테스트 (437개, 오프라인)
+cd backend && .venv/bin/pytest -q   # 테스트 (486개, 오프라인)
 make run                             # 로컬 실행 (repo 루트, :8000)
 ```
 

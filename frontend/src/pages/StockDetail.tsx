@@ -29,6 +29,7 @@ import { ReturnsRow } from '../components/stock/ReturnsRow.tsx'
 import { StockHeader } from '../components/stock/StockHeader.tsx'
 import { StockNews } from '../components/stock/StockNews.tsx'
 import { Watchlist } from '../components/stock/Watchlist.tsx'
+import { canonicalSymbol } from '../lib/symbols.ts'
 
 /**
  * 라우트 파라미터를 확인하고 본문에 넘긴다 — 확인은 **훅을 부르기 전에** 끝내야 빈 심볼로 `/api/stocks/`를 두드리는
@@ -43,7 +44,7 @@ export default function StockDetail() {
     return <p className="empty">종목을 지정해 주세요</p>
   }
 
-  return <StockDetailBody symbol={symbol} />
+  return <StockDetailBody symbol={canonicalSymbol(symbol)} />
 }
 
 function StockDetailBody({ symbol }: { symbol: string }) {

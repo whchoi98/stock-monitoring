@@ -95,4 +95,4 @@ Defense in depth across the edge and the app: the ALB is reachable only through 
 - Article entry validates HTTP(S), length and absence of credentials; backend per-hop SSRF checks remain authoritative. / 기사 입력 검사는 서버 SSRF 검증을 대체하지 않는다.
 - CSV escapes spreadsheet-sensitive text, quotes and newlines while preserving numeric values. / CSV 텍스트 수식·인용·개행을 처리하며 원본 수치를 보존한다.
 - The user explicitly approved React Router 7.18.3 and production deployment. Router 7.18.3, Vitest 4.1.11 and nanoid 3.3.19 are applied; npm audit reports zero findings. / 사용자 승인 후 버전 전환·운영 배포를 마쳤고 보안 경고는 0건이다.
-- All 904 automated tests passed on Router 7.18.3. Live checks cover both markets, price consistency, chart/article screens, SSE completion, PWA files and direct-ALB blocking. / [배포 기록](../deployments/2026-09-13-router7-quality-upgrade.md) 참조.
+- All 1,002 automated tests passed on Router 7.18.3 with the 200-company universe. Live checks cover both 100-symbol markets, price consistency, new-company charts, legacy aliases, SSE completion and direct-ALB blocking. / 200기업 확장과 [배포 기록](../deployments/2026-09-13-universe-100.md) 참조.

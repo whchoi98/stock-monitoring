@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Optional
 
 import pytest
@@ -144,6 +145,87 @@ async def test_refresh_market_fills_market_cap_once_per_window(state, services, 
     assert quotes[0]["market_cap"] == FAKE_CAPS["AAPL"]
     kr_quotes, _as_of = state.cache.l1.get(deps.key_quotes("kr"))
     assert kr_quotes[0]["market_cap"] == FAKE_CAPS["005930.KS"]
+
+
+async def test_refresh_market_skips_cap_fetch_when_batch_already_provides_caps(
+    state, services, caps, monkeypatch,
+):
+    """100 quotes should not trigger 100 extra history calls for already available caps."""
+    original = market_data.fetch_quotes
+
+    def quotes_with_caps(market):
+        return [q.model_copy(update={"market_cap": 9e12}) for q in original(market)]
+
+    monkeypatch.setattr(market_data, "fetch_quotes", quotes_with_caps)
+    await scheduler.refresh_market(state)
+
+    assert caps.calls == []
+    for market in ("us", "kr"):
+        quotes, _ = state.cache.l1.get(deps.key_quotes(market))
+        assert all(q["market_cap"] == 9e12 for q in quotes)
+    assert state.source_status["yahoo"] == STATUS_OK
+
+
+async def test_refresh_market_only_fills_missing_caps_and_preserves_fresh_batch_values(
+    state, services, caps, monkeypatch,
+):
+    original = market_data.fetch_quotes
+
+    def quotes_with_one_cap(market):
+        return [
+            q.model_copy(update={"market_cap": 9e12}) if q.symbol == "AAPL" else q
+            for q in original(market)
+        ]
+
+    monkeypatch.setattr(market_data, "fetch_quotes", quotes_with_one_cap)
+    await scheduler.refresh_market(state)
+
+    assert len(caps.calls) == 1
+    assert "AAPL" not in caps.calls[0]
+    assert "005930.KS" in caps.calls[0]
+    quotes, _ = state.cache.l1.get(deps.key_quotes("us"))
+    assert quotes[0]["market_cap"] == 9e12
+    kr_quotes, _ = state.cache.l1.get(deps.key_quotes("kr"))
+    assert kr_quotes[0]["market_cap"] == FAKE_CAPS["005930.KS"]
+
+
+async def test_changing_missing_cap_subsets_reuse_previous_batch_values(
+    state, services, caps, monkeypatch,
+):
+    original = market_data.fetch_quotes
+    missing = {"AAPL"}
+
+    def quotes_with_changing_missing_cap(market):
+        return [
+            q.model_copy(update={"market_cap": None if q.symbol in missing else 9e12})
+            for q in original(market)
+        ]
+
+    monkeypatch.setattr(market_data, "fetch_quotes", quotes_with_changing_missing_cap)
+    await scheduler.refresh_market(state)
+    missing.clear()
+    missing.add("JPM")
+    await scheduler.refresh_market(state)
+
+    quotes, _ = state.cache.l1.get(deps.key_quotes("us"))
+    assert next(q for q in quotes if q["symbol"] == "JPM")["market_cap"] == 9e12
+    assert caps.calls == [["AAPL"]]
+
+
+async def test_missing_cap_results_expire_without_refetching_on_every_cycle(
+    state, services, caps, monkeypatch,
+):
+    clock = [0.0]
+    monkeypatch.setattr("app.cache.memory.time", SimpleNamespace(monotonic=lambda: clock[0]))
+    await scheduler.refresh_market(state)
+    clock[0] = scheduler.MARKET_CAP_TTL - 1
+    await scheduler.refresh_market(state)
+    assert len(caps.calls) == 1
+    # Includes unavailable JPM/Hyundai caps: their absence is also cached until the window expires.
+    clock[0] = scheduler.MARKET_CAP_TTL + 1
+    await scheduler.refresh_market(state)
+    assert len(caps.calls) == 2
+    assert set(caps.calls[0]) == set(caps.calls[1])
 
 
 async def test_refresh_market_keeps_cache_and_marks_degraded_on_failure(state, services):

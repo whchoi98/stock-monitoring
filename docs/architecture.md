@@ -20,9 +20,9 @@
 ## Components
 
 ### Ingestion Layer
-- **backend/app/services/market_data.py** -- yfinance fetchers for quotes (US 50 + KR 50 symbols), indices, economic indicators, and market caps. Synchronous; always called via `asyncio.to_thread`.
+- **backend/app/services/market_data.py** -- yfinance fetchers for quotes/caps (one HTTP batch per market, US 100 + KR 100 symbols), indices and economic indicators. Missing quotes use serial history within the same 20-second issue deadline. Synchronous; always called via `asyncio.to_thread`.
 - **backend/app/services/news.py** -- RSS feed fetchers (Yahoo Finance, Hankyung, MK) parsed with `defusedxml` (blocks entity-expansion DoS), plus `fetch_article_content` for client-supplied article URLs.
-- **backend/app/core/scheduler.py** -- background loops that pre-warm `quotes:us`, `quotes:kr`, `overview` (every 45 s market-open / 600 s closed) and `news:feed` (120 s / 600 s). Market caps refresh at most once per 600 s. A failed cycle keeps the previous cache, marks the source `degraded`, and logs a JSON warning — the loop never dies.
+- **backend/app/core/scheduler.py** -- background loops that pre-warm `quotes:us`, `quotes:kr`, `overview` (every 45 s market-open / 600 s closed) and `news:feed` (120 s / 600 s). Batch quotes include market caps; only missing caps use the supplementary 600-second cache. A failed cycle keeps the previous cache, marks the source `degraded`, and logs a JSON warning — the loop never dies.
 
 ### Storage Layer
 - **backend/app/cache/memory.py (L1)** -- per-process in-memory cache. Health checks and the live-price overlay read L1 only, so they never trigger an external call.
@@ -40,7 +40,7 @@
 - **backend/app/api/market.py** -- `/api/market/overview|quotes|news`; payload builders are shared with the scheduler so both produce identical shapes.
 - **backend/app/api/stocks.py** -- `/api/stocks/{symbol}` detail/chart/news/orderbook/investors, including the live-price overlay (quotes cache overwrites the 12 h detail cache's price fields at request time).
 - **backend/app/api/ai.py** -- `/api/ai/stocks/{symbol}` and `/api/ai/articles` with the three-way cost defense (rate limit → result cache → global concurrency cap). Both routes answer `text/event-stream` (`phase` → `delta`* → `final`, a `final` on every path; only 429/422/404 stay plain JSON before the stream). `POST /api/ai/stocks/{symbol}` takes an optional `{"question"}` body (≤ 200 chars, normalised and fenced in the prompt) cached under `ai:stock:{symbol}:q:{sha256[:16]}`.
-- **backend/app/api/deps.py** -- symbol-universe validation (404 outside US 50 + KR 50, which keeps cache key/lock maps finite), fixed cache keys, and the `cached()` wrapper that maps total failure to 503 and updates per-source status.
+- **backend/app/api/deps.py** -- symbol-universe validation (404 outside US 100 + KR 100, which keeps cache key/lock maps finite), fixed cache keys, and the `cached()` wrapper that maps total failure to 503 and updates per-source status.
 - **backend/app/models.py** -- pydantic models and the response `envelope` (`{"asOf", "marketOpen", "data"}`).
 
 ### Presentation Layer
@@ -87,7 +87,7 @@ flowchart TB
 
   subgraph query["Query Layer (FastAPI)"]
     routes["Routers<br/>/api/market /api/stocks /api/ai"]
-    deps["deps.py<br/>symbol universe US50+KR50, cached()"]
+    deps["deps.py<br/>symbol universe US100+KR100, cached()"]
   end
 
   subgraph processing["Processing Layer (app/services)"]
@@ -218,7 +218,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 ## 구성 요소
 
 ### Ingestion Layer (수집 계층)
-- **backend/app/services/market_data.py** -- yfinance 기반 시세(미국 50 + 한국 50 종목)/지수/경제지표/시가총액 조회. 동기 함수이므로 항상 `asyncio.to_thread`로 호출한다.
+- **backend/app/services/market_data.py** -- yfinance 기반 시세·시총(미국 100 + 한국 100 종목, 시장별 HTTP 배치 1회)/지수/경제지표 조회. 누락 시세만 동일한 20초 요청 발행 예산 안에서 순차 history로 보완한다. 동기 함수이므로 항상 `asyncio.to_thread`로 호출한다.
 - **backend/app/services/news.py** -- RSS 피드(Yahoo Finance, 한국경제, 매일경제)를 `defusedxml`로 파싱(엔티티 확장 DoS 차단)하고, 클라이언트가 준 기사 URL 본문을 `fetch_article_content`로 조회한다.
 - **backend/app/core/scheduler.py** -- `quotes:us`/`quotes:kr`/`overview`(장중 45초 / 휴장 600초)와 `news:feed`(120초 / 600초)를 선제 갱신하는 백그라운드 루프. 시가총액은 600초에 한 번만 갱신한다. 사이클 실패 시 기존 캐시를 유지하고 소스를 `degraded`로 표시하며 JSON 경고를 남긴다 — 루프는 절대 죽지 않는다.
 
@@ -238,7 +238,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 - **backend/app/api/market.py** -- `/api/market/overview|quotes|news`. 페이로드 빌더를 스케줄러와 공유하므로 두 경로의 응답 형태가 항상 같다.
 - **backend/app/api/stocks.py** -- `/api/stocks/{symbol}` 상세/차트/뉴스/호가/수급 + 가격 오버레이(요청 시점에 quotes 캐시가 12시간 detail 캐시의 가격 필드를 덮어쓴다).
 - **backend/app/api/ai.py** -- `/api/ai/stocks/{symbol}`, `/api/ai/articles`. 3중 비용 방어(레이트리밋 → 결과 캐시 → 전역 동시 실행 제한). 두 라우트는 `text/event-stream`(`phase` → `delta`* → `final`, 어느 경로든 `final` 보장; 429/422/404만 스트림 전 JSON)으로 응답하고, 종목 라우트는 선택 본문 `{"question"}`(200자 이하, 정규화·프롬프트 울타리)을 받아 `ai:stock:{symbol}:q:{sha256[:16]}` 키로 캐시한다.
-- **backend/app/api/deps.py** -- 심볼 유니버스 검증(미국 50 + 한국 50 밖은 404 — 캐시 키/락 맵을 유한하게 유지), 고정 캐시 키, 전체 실패를 503으로 매핑하고 소스 상태를 갱신하는 `cached()` 래퍼.
+- **backend/app/api/deps.py** -- 심볼 유니버스 검증(미국 100 + 한국 100 밖은 404 — 캐시 키/락 맵을 유한하게 유지), 고정 캐시 키, 전체 실패를 503으로 매핑하고 소스 상태를 갱신하는 `cached()` 래퍼.
 - **backend/app/models.py** -- pydantic 모델과 응답 `envelope`(`{"asOf", "marketOpen", "data"}`).
 
 ### Presentation Layer (표현 계층)
@@ -285,7 +285,7 @@ flowchart TB
 
   subgraph query["Query Layer (FastAPI)"]
     routes["Routers<br/>/api/market /api/stocks /api/ai"]
-    deps["deps.py<br/>symbol universe US50+KR50, cached()"]
+    deps["deps.py<br/>symbol universe US100+KR100, cached()"]
   end
 
   subgraph processing["Processing Layer (app/services)"]

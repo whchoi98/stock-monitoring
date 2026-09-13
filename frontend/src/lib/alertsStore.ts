@@ -8,6 +8,7 @@
  * alert gets `triggeredAt` and never fires again (the user deletes it).
  */
 import { createLocalStore, useLocalStore } from './localStore.ts'
+import { canonicalSymbol } from './symbols.ts'
 
 export const ALERTS_KEY = 'stock-monitoring:alerts'
 
@@ -42,7 +43,8 @@ function isAlert(raw: unknown): raw is PriceAlert {
 
 function parseAlerts(raw: unknown): PriceAlert[] | null {
   if (!Array.isArray(raw)) return null
-  return raw.filter(isAlert)
+  // ID와 발동 이력은 그대로 둔다 / Preserve IDs and firing history.
+  return raw.filter(isAlert).map((alert) => ({ ...alert, symbol: canonicalSymbol(alert.symbol) }))
 }
 
 export const alertsStore = createLocalStore<PriceAlert[]>(ALERTS_KEY, [], parseAlerts)
@@ -59,7 +61,7 @@ export function directionFor(target: number, current: number): AlertDirection {
 export function addAlert(symbol: string, price: number, current: number, now = Date.now()): PriceAlert {
   const alert: PriceAlert = {
     id: `${symbol}-${now}-${Math.random().toString(36).slice(2, 8)}`,
-    symbol,
+    symbol: canonicalSymbol(symbol),
     price,
     direction: directionFor(price, current),
     createdAt: now,

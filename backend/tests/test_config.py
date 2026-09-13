@@ -1,7 +1,45 @@
 """
 설정 검증 테스트 / Configuration validation tests.
 """
+import pytest
+
 from app.core import config
+
+
+@pytest.mark.parametrize("market", ["US", "KR"])
+def test_universe_has_exactly_100_unique_symbols(market: str) -> None:
+    """시장별 100개 고유 종목 / Each market contains exactly 100 distinct securities."""
+    symbols = getattr(config, f"{market}_STOCKS")
+    assert len(symbols) == 100
+    assert len(set(symbols)) == 100
+
+
+def test_existing_companies_keep_their_order() -> None:
+    """기존 50개 회사의 순서는 접미사 정정 후에도 유지 / Preserve the original company order."""
+    assert config.US_STOCKS[:50] == [
+        "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA",
+        "META", "TSLA", "BRK-B", "JPM", "V",
+        "JNJ", "UNH", "WMT", "MA", "PG",
+        "HD", "XOM", "CVX", "LLY", "ABBV",
+        "PFE", "KO", "PEP", "MRK", "COST",
+        "AVGO", "AMD", "ORCL", "CRM", "NFLX",
+        "ADBE", "CSCO", "ACN", "TXN", "INTC",
+        "QCOM", "INTU", "AMAT", "BKNG", "ISRG",
+        "MDLZ", "ADP", "REGN", "VRTX", "GILD",
+        "PANW", "LRCX", "MU", "KLAC", "SNPS",
+    ]
+    assert [symbol[:6] for symbol in config.KR_STOCKS[:50]] == [
+        "005930", "000660", "373220", "005380", "000270",
+        "207940", "006400", "035420", "035720", "005490",
+        "068270", "028260", "105560", "055550", "012330",
+        "066570", "003670", "051910", "096770", "034730",
+        "000810", "003550", "032830", "009150", "086790",
+        "010130", "033780", "011200", "247540", "377300",
+        "030200", "017670", "018260", "036570", "316140",
+        "003490", "034020", "011170", "024110", "010950",
+        "006800", "004020", "000720", "002790", "138040",
+        "259960", "326030", "323410", "361610", "352820",
+    ]
 
 
 def test_kr_symbols_have_suffix():
@@ -12,21 +50,31 @@ def test_kr_symbols_have_suffix():
         "Samsung Electronics (005930) should have .KS suffix"
     assert "247540.KQ" in config.KR_STOCKS, \
         "Ecopro BM (247540) should have .KQ suffix"
-    assert len(config.KR_STOCKS) == 50, \
-        f"Expected 50 KR stocks, got {len(config.KR_STOCKS)}"
-    assert len(config.US_STOCKS) == 50, \
-        f"Expected 50 US stocks, got {len(config.US_STOCKS)}"
+    assert all(len(s) == 9 and s[:6].isdigit() for s in config.KR_STOCKS)
+    assert len({s[:6] for s in config.KR_STOCKS}) == 100
 
 
-def test_names_and_sectors_cover_universe():
-    """모든 주식(US + KR)의 이름과 섹터가 설정되어 있는지 검증 / Verify all stocks have names and sectors."""
-    all_stocks = config.US_STOCKS + config.KR_STOCKS
+@pytest.mark.parametrize("market", ["US", "KR"])
+def test_market_metadata_covers_exact_universe(market: str) -> None:
+    """누락·별칭 잔여 키·빈 이름을 검출 / Reject missing metadata, stale alias keys, and blank names."""
+    symbols = set(getattr(config, f"{market}_STOCKS"))
+    names = getattr(config, f"{market}_STOCK_NAMES")
+    korean_names = getattr(config, f"{market}_STOCK_NAMES_KO")
+    sectors = getattr(config, f"{market}_STOCK_SECTORS")
+    for mapping in (names, korean_names, sectors):
+        assert set(mapping) == symbols
+        assert all(isinstance(value, str) and value.strip() == value and value for value in mapping.values())
+    assert len(set(names.values())) == len(symbols)
+    assert set(sectors.values()) <= config.SECTOR_INDICATOR_MAP.keys()
 
-    for symbol in all_stocks:
-        assert symbol in config.STOCK_NAMES, \
-            f"Stock {symbol} missing in STOCK_NAMES"
-        assert symbol in config.STOCK_SECTORS, \
-            f"Stock {symbol} missing in STOCK_SECTORS"
+
+def test_names_and_sectors_cover_universe() -> None:
+    """합친 메타데이터에도 고유 200개만 포함 / Combined metadata contains exactly the 200 canonical symbols."""
+    all_stocks = set(config.US_STOCKS + config.KR_STOCKS)
+    assert len(all_stocks) == 200
+    assert set(config.STOCK_NAMES) == all_stocks
+    assert set(config.STOCK_SECTORS) == all_stocks
+    assert set(config.STOCK_SECTORS.values()) <= config.SECTOR_INDICATOR_MAP.keys()
 
 
 def test_korean_names_cover_universe():
@@ -35,6 +83,7 @@ def test_korean_names_cover_universe():
     Every stock has a Korean-name candidate; the exported `STOCK_NAMES_KO` keeps only names that contain Hangul.
     """
     candidates = {**config.US_STOCK_NAMES_KO, **config.KR_STOCK_NAMES_KO}
+    assert set(candidates) == set(config.US_STOCKS + config.KR_STOCKS)
     for symbol in config.US_STOCKS + config.KR_STOCKS:
         assert symbol in candidates, f"Stock {symbol} missing a Korean-name candidate"
         assert candidates[symbol].strip(), f"Stock {symbol} has a blank Korean name"
@@ -46,6 +95,75 @@ def test_korean_names_cover_universe():
     for symbol in ("030200.KS", "003550.KS", "KLAC", "AMD"):
         assert symbol not in config.STOCK_NAMES_KO, f"{symbol} has no Hangul and must not be exported"
     assert all(any("\uac00" <= ch <= "\ud7a3" for ch in name) for name in config.STOCK_NAMES_KO.values())
+    assert set(config.STOCK_NAMES_KO) == {
+        symbol for symbol, name in candidates.items()
+        if any("\uac00" <= ch <= "\ud7a3" for ch in name)
+    }
+
+
+@pytest.mark.parametrize(
+    ("symbol", "name", "name_ko", "sector"),
+    [
+        ("003490.KS", "Korean Air Lines Co., Ltd.", "대한항공", "Airlines"),
+        ("002790.KS", "AMOREPACIFIC Holdings Corporation", "아모레퍼시픽홀딩스", "Holding"),
+        ("352820.KS", "HYBE Co., Ltd.", "하이브", "Entertainment"),
+        ("036570.KS", "NC Corporation", "엔씨", "Gaming"),
+        (
+            "009540.KS",
+            "HD Korea Shipbuilding & Offshore Engineering Co., Ltd.",
+            "HD한국조선해양",
+            "Shipbuilding",
+        ),
+        ("090430.KS", "Amorepacific Corporation", "아모레퍼시픽", "Cosmetics"),
+        (
+            "079550.KS",
+            "LIG Defense & Aerospace Co., Ltd.",
+            "LIG디펜스앤에어로스페이스",
+            "Industrial",
+        ),
+    ],
+)
+def test_correct_company_identities(
+    symbol: str, name: str, name_ko: str, sector: str,
+) -> None:
+    """항공·조선, 지주사·화장품 구분 및 현 사명 / Distinguish issuers and keep current company names."""
+    assert config.STOCK_NAMES.get(symbol) == name
+    assert config.STOCK_NAMES_KO.get(symbol) == name_ko
+    assert config.STOCK_SECTORS.get(symbol) == sector
+
+
+def test_legacy_symbol_aliases_point_to_canonical_kospi_symbols() -> None:
+    """옛 .KQ 링크 다섯 개만 실제 .KS 종목으로 연결 / Expose the five old suffixes for parent integration."""
+    expected = {
+        "259960.KQ": "259960.KS",
+        "326030.KQ": "326030.KS",
+        "323410.KQ": "323410.KS",
+        "361610.KQ": "361610.KS",
+        "352820.KQ": "352820.KS",
+    }
+    assert getattr(config, "LEGACY_SYMBOL_ALIASES", None) == expected
+    for old, canonical in expected.items():
+        assert old not in config.KR_STOCKS
+        assert canonical in config.KR_STOCKS
+        for mapping in (config.STOCK_NAMES, config.STOCK_NAMES_KO, config.STOCK_SECTORS):
+            assert old not in mapping
+            assert canonical in mapping
+
+
+@pytest.mark.parametrize(
+    ("symbol", "sector"),
+    [
+        ("NEE", "Utilities"), ("DUK", "Utilities"), ("SO", "Utilities"),
+        ("UNP", "Transportation"), ("UPS", "Transportation"), ("UBER", "Transportation"),
+        ("086280.KS", "Transportation"),
+    ],
+)
+def test_transport_and_utility_sectors_are_supported(symbol: str, sector: str) -> None:
+    """운송·전력 업종이 의미 있는 지표에 연결 / Transport and utility companies have supported sectors."""
+    assert config.STOCK_SECTORS.get(symbol) == sector
+    assert config.SECTOR_INDICATOR_MAP.get(sector)
+    indicators = config.INDICATORS.keys() | config.US_INDICES.keys() | config.KR_INDICES.keys()
+    assert set(config.SECTOR_INDICATOR_MAP[sector]) <= indicators
 
 
 def test_constants_present():
@@ -98,7 +216,12 @@ def test_indicators_and_feeds_defined():
 
 def test_kosdaq_symbols_correctly_tagged():
     """KOSDAQ 종목이 올바르게 .KQ로 태그되어 있는지 검증 / Verify KOSDAQ symbols are correctly tagged with .KQ."""
-    kosdaq_codes = {"247540", "259960", "326030", "323410", "361610", "352820"}
+    # 한국투자증권 공식 종목 마스터(2026-09-12)로 독립 검증 / Independently verified against the KIS master.
+    kosdaq_codes = {
+        "247540", "145020", "196170", "141080", "214150", "214450",
+        "086520", "348370", "058470", "039030", "240810", "403870",
+    }
+    assert {s[:6] for s in config.KR_STOCKS if s.endswith(".KQ")} == kosdaq_codes
 
     for symbol in config.KR_STOCKS:
         code = symbol.split(".")[0]

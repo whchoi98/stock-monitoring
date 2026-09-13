@@ -15,6 +15,13 @@ import {
 } from './alertsStore.ts'
 
 const NOW = Date.parse('2026-09-07T01:00:00Z')
+const LEGACY_ALIASES = [
+  ['259960.KQ', '259960.KS'],
+  ['326030.KQ', '326030.KS'],
+  ['323410.KQ', '323410.KS'],
+  ['361610.KQ', '361610.KS'],
+  ['352820.KQ', '352820.KS'],
+] as const
 
 function alert(over: Partial<PriceAlert>): PriceAlert {
   return { id: 'a1', symbol: 'AAPL', price: 330, direction: 'above', createdAt: NOW - 1000, ...over }
@@ -57,6 +64,91 @@ describe('evaluateAlerts', () => {
 })
 
 describe('alertsStore', () => {
+  it.each(LEGACY_ALIASES)(
+    '%s 대기·발동 이력은 심볼만 정정한다 / migrates only the symbol of pending and fired alerts',
+    (legacy, canonical) => {
+      const pending = alert({ id: `${legacy}-pending`, symbol: legacy })
+      const fired = alert({
+        id: `${legacy}-fired`,
+        symbol: legacy,
+        price: 300,
+        direction: 'below',
+        createdAt: NOW - 90_000,
+        triggeredAt: NOW - 45_000,
+        triggeredPrice: 299,
+      })
+      const existing = alert({ id: `${canonical}-existing`, symbol: canonical })
+      const unfamiliar = alert({ id: 'unfamiliar', symbol: '247540.KQ' })
+      localStorage.setItem(ALERTS_KEY, JSON.stringify([pending, fired, existing, unfamiliar]))
+
+      alertsStore.reload()
+
+      expect(alertsStore.get()).toEqual([
+        { ...pending, symbol: canonical },
+        { ...fired, symbol: canonical },
+        existing,
+        unfamiliar,
+      ])
+    },
+  )
+
+  it.each([
+    { direction: 'above', target: 330, crossed: 331 },
+    { direction: 'below', target: 300, crossed: 299 },
+  ] as const)(
+    '정정된 $direction 알림은 한 번만 발동한다 / migrated $direction alerts fire once across reloads',
+    ({ direction, target, crossed }) => {
+      const pending = alert({
+        id: '259960.KQ-original-pending', symbol: '259960.KQ', price: target, direction,
+      })
+      const history = {
+        ...pending, id: '259960.KQ-original-fired', triggeredAt: NOW - 45_000, triggeredPrice: crossed,
+      }
+      const unfamiliar = alert({ id: 'unfamiliar', symbol: '247540.KQ' })
+      localStorage.setItem(ALERTS_KEY, JSON.stringify([pending, history, unfamiliar]))
+      alertsStore.reload()
+
+      expect(evaluateAlerts(alertsStore.get(), new Map([['259960.KS', 315]]), NOW)).toEqual([])
+      const prices = new Map([['259960.KS', crossed], ['247540.KS', 999]])
+      const fired = evaluateAlerts(alertsStore.get(), prices, NOW)
+      const expected = { ...pending, symbol: '259960.KS', triggeredAt: NOW, triggeredPrice: crossed }
+      expect(fired).toEqual([expected])
+
+      markTriggered(fired)
+      const saved = [expected, { ...history, symbol: '259960.KS' }, unfamiliar]
+      expect(JSON.parse(localStorage.getItem(ALERTS_KEY) ?? '[]')).toEqual(saved)
+      alertsStore.reload()
+      expect(alertsStore.get()).toEqual(saved)
+      expect(evaluateAlerts(alertsStore.get(), prices, NOW + 45_000)).toEqual([])
+
+      removeAlert(pending.id)
+      expect(alertsStore.get()).toEqual([{ ...history, symbol: '259960.KS' }, unfamiliar])
+    },
+  )
+
+  it.each(LEGACY_ALIASES)(
+    '%s로 만든 알림도 정정된 시세를 쓴다 / new alerts use the canonical symbol',
+    (legacy, canonical) => {
+      const created = addAlert(legacy, 330, 320, NOW)
+      expect(created).toMatchObject({
+        symbol: canonical, price: 330, direction: 'above', createdAt: NOW,
+      })
+      expect(alertsStore.get()).toEqual([created])
+      expect(JSON.parse(localStorage.getItem(ALERTS_KEY) ?? '[]')).toEqual([created])
+      expect(evaluateAlerts(alertsStore.get(), new Map([[canonical, 331]]), NOW + 1)).toEqual([
+        { ...created, triggeredAt: NOW + 1, triggeredPrice: 331 },
+      ])
+    },
+  )
+
+  it('목록 밖 알림 심볼은 그대로 둔다 / new alerts preserve unlisted symbols', () => {
+    const symbols = ['247540.KQ', '999999.KQ', '005930.KQ', 'FUTURE.XY']
+    for (const symbol of symbols) addAlert(symbol, 330, 320, NOW)
+
+    alertsStore.reload()
+    expect(alertsStore.get().map((item) => item.symbol)).toEqual(symbols)
+  })
+
   it('추가·삭제가 저장된다 / add and remove persist', () => {
     const created = addAlert('AAPL', 330, 320, NOW)
     expect(created.direction).toBe('above')

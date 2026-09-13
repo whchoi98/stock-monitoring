@@ -1,6 +1,7 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
-yfinance>=0.2.40
+# 배치 시세의 인증 어댑터 검증 버전 / Verified authentication adapter for batch quotes
+yfinance==1.5.2
 httpx>=0.27
 boto3>=1.34
 pydantic>=2.7

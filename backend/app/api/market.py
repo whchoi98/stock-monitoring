@@ -51,8 +51,8 @@ async def quotes_payload(market: str) -> list:
     """
     시장 전체 시세를 조회해 dict 리스트로 / Fetch a market's quotes as a list of dicts.
 
-    `market_cap`은 여기서 채우지 않는다 (B12 스케줄러가 `fetch_market_caps`로 별도 주기 갱신).
-    `market_cap` is not filled here; the B12 scheduler refreshes it via `fetch_market_caps`.
+    배치 시세의 `market_cap`을 그대로 전달하며 없는 값만 스케줄러가 보완한다.
+    Pass through batch market caps; the scheduler supplements only missing values.
     """
     quotes = await asyncio.to_thread(market_data.fetch_quotes, market)
     return [quote.model_dump(mode="json") for quote in quotes]
@@ -224,7 +224,7 @@ async def get_overview(state: AppState = Depends(deps.get_state)) -> dict:
 
 @router.get("/quotes")
 async def get_quotes(market: Market, state: AppState = Depends(deps.get_state)) -> dict:
-    """한 시장의 50종목 시세 테이블 / One market's 50-symbol quote table."""
+    """한 시장의 100종목 시세 테이블 / One market's 100-symbol quote table."""
     data, as_of = await cached_quotes(state, market)
     return envelope(data, deps.market_open_now(market), as_of)
 

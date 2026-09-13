@@ -6,16 +6,24 @@
  * Order is insertion order: the sequence the user picked is the sequence of the list.
  */
 import { createLocalStore, parseStringArray, useLocalStore } from './localStore.ts'
+import { canonicalSymbol } from './symbols.ts'
 
 export const WATCHLIST_KEY = 'stock-monitoring:watchlist'
 
-export const watchlistStore = createLocalStore<string[]>(WATCHLIST_KEY, [], parseStringArray)
+/** 별칭과 중복을 처음 추가한 순서대로 합친다 / Merge aliases and duplicates in first-seen order */
+function parseWatchlist(raw: unknown): string[] | null {
+  const symbols = parseStringArray(raw)
+  return symbols === null ? null : [...new Set(symbols.map(canonicalSymbol))]
+}
+
+export const watchlistStore = createLocalStore<string[]>(WATCHLIST_KEY, [], parseWatchlist)
 
 /** 심볼을 넣거나 뺀다 / Add or remove a symbol */
 export function toggleWatch(symbol: string): void {
+  const canonical = canonicalSymbol(symbol)
   const current = watchlistStore.get()
   watchlistStore.set(
-    current.includes(symbol) ? current.filter((item) => item !== symbol) : [...current, symbol],
+    current.includes(canonical) ? current.filter((item) => item !== canonical) : [...current, canonical],
   )
 }
 
@@ -28,5 +36,5 @@ export interface Watchlist {
 
 export function useWatchlist(): Watchlist {
   const symbols = useLocalStore(watchlistStore)
-  return { symbols, has: (symbol) => symbols.includes(symbol), toggle: toggleWatch }
+  return { symbols, has: (symbol) => symbols.includes(canonicalSymbol(symbol)), toggle: toggleWatch }
 }

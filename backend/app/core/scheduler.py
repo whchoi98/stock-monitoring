@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List
 
@@ -34,10 +35,8 @@ logger = logging.getLogger(__name__)
 # 갱신 대상 시장 / Markets refreshed every cycle
 MARKETS = ("us", "kr")
 
-# 시가총액 캐시 키와 주기(초) - `fetch_market_caps`는 종목당 개별 호출이라 10분에 한 번만 돈다.
-# 캐시에 담아두므로 그 사이 사이클도 같은 값으로 Quote.market_cap을 채울 수 있다.
-# Market-cap cache key and window: `fetch_market_caps` is one call per symbol, so it runs once per
-# 10 minutes; keeping the map in the cache lets the cycles in between fill Quote.market_cap too.
+# 시총은 종목별 L1 보조 캐시(최대 200키)로 보존한다. 배치 값은 즉시 갱신하고 누락분만 보완한다.
+# Per-symbol L1 cap cache (at most 200 keys). Remember batch values; supplement only missing caps.
 KEY_MARKET_CAPS = "market:caps"
 MARKET_CAP_TTL = 600
 
@@ -62,28 +61,50 @@ def _apply_market_caps(quotes: List[dict], caps: Dict[str, float]) -> None:
     """시세 dict에 시가총액을 채운다 (제자리 수정) / Fill market_cap into the quote dicts, in place."""
     for quote in quotes:
         cap = caps.get(quote.get("symbol"))
-        if cap:
+        if cap and not quote.get("market_cap"):
             quote["market_cap"] = cap
 
 
-async def _market_caps(state: AppState, symbols: List[str]) -> Dict[str, float]:
+async def _market_caps(state: AppState, quotes: List[dict]) -> Dict[str, float]:
     """
-    시가총액 맵을 캐시 경유로 조회 (10분 창 안에서는 재조회하지 않음).
-    Read the market-cap map through the cache; no re-fetch inside the 10-minute window.
+    배치/보조 조회 값을 종목별 10분 L1 캐시로 보존한다. 조회 불가(None)도 같은 기간 캐시한다.
+    Keep batch/supplementary caps in a per-symbol 10-minute L1 cache, including unavailable (None).
 
-    실패는 경고만 남기고 빈 맵을 반환한다 - 시가총액은 보조 컬럼이라 시세 갱신을 막지 않는다.
-    A failure only warns and yields an empty map: the cap is a secondary column and must not block
-    the quote refresh (`source_status`는 시세 성공/실패만 반영한다).
+    전체 맵의 TTL을 갱신하지 않으므로 일부 종목의 배치 성공이 다른 종목의 오래된 시총을
+    영구 유지하지 않는다. 종목별 L2 쓰기는 늘리지 않는다. 실패 시 이미 확보한 값은 유지한다.
+    Independent expiry prevents a healthy symbol from keeping another's old cap alive forever.
+    No per-symbol DynamoDB writes; failures preserve already available caps.
     """
-    async def fetch() -> Dict[str, float]:
-        return await asyncio.to_thread(market_data.fetch_market_caps, symbols)
+    caps: Dict[str, float] = {}
+    missing: List[str] = []
 
+    def remember(symbol: str, cap: Any) -> None:
+        value = cap if isinstance(cap, (int, float)) and math.isfinite(cap) and cap > 0 else None
+        state.cache.l1.set(f"{KEY_MARKET_CAPS}:{symbol}", value, MARKET_CAP_TTL, _utc_now().isoformat())
+        if value is not None:
+            caps[symbol] = value
+
+    for quote in quotes:
+        symbol = quote["symbol"]
+        if quote.get("market_cap"):
+            remember(symbol, quote["market_cap"])
+            continue
+        cached = state.cache.l1.get(f"{KEY_MARKET_CAPS}:{symbol}")
+        if cached is None:
+            missing.append(symbol)
+        elif cached[0] is not None:
+            caps[symbol] = cached[0]
+
+    if not missing:
+        return caps
     try:
-        caps, _as_of, _origin = await state.cache.get_or_fetch(KEY_MARKET_CAPS, MARKET_CAP_TTL, fetch)
+        fetched = await asyncio.to_thread(market_data.fetch_market_caps, missing)
     except Exception as exc:
         _warn("scheduler_market_caps_failed", error=str(exc))
-        return {}
-    return caps or {}
+        return caps
+    for symbol in missing:
+        remember(symbol, fetched.get(symbol))
+    return caps
 
 
 # ---------------------------------------------------------------------------
@@ -132,13 +153,9 @@ async def refresh_market(state: AppState) -> None:
             degraded = True
             _warn("scheduler_market_quotes_partial", market=market, parsed=parsed, requested=requested)
 
-    # 2) 시가총액은 실제로 시세가 온 심볼만 조회 / Only look up caps for symbols that actually returned a quote
-    #    심볼이 하나도 없으면 조회를 건너뛴다 — 빈 맵이 10분 창(MARKET_CAP_TTL) 동안 캐시되면
-    #    회복된 사이클의 market_cap까지 빈 채로 남는다.
-    #    Skipped entirely when no symbol arrived: an empty map cached for the 10-minute window
-    #    (MARKET_CAP_TTL) would blank market_cap on the cycles that recover in between.
-    symbols = [quote["symbol"] for quotes in quotes_by_market.values() for quote in quotes]
-    caps = await _market_caps(state, symbols) if symbols else {}
+    # 2) 배치 시총을 기억하고 누락분만 보완 / Remember batch caps and supplement only missing values
+    quotes_for_caps = [quote for quotes in quotes_by_market.values() for quote in quotes]
+    caps = await _market_caps(state, quotes_for_caps)
 
     # 3) 조회에 성공한 시장만 캐시에 쓴다 (실패한 시장의 키는 직전 값 유지)
     #    Write only the markets that succeeded; a failed market's key keeps its previous value

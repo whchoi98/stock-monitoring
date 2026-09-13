@@ -41,19 +41,26 @@ echo "2) overview:"
 curl -fsS --max-time 60 "$URL/api/market/overview" \
   | python3 -c "import json,sys;d=json.load(sys.stdin);print('   asOf:',d['asOf'],'marketOpen:',d['marketOpen'],'indices:',len(d['data']['indices']))"
 
-echo "3) quotes (market=us) not empty:"
-curl -fsS --max-time 60 "$URL/api/market/quotes?market=us" \
-  | python3 -c "
-import json, sys
+echo "3) quotes (100 unique companies per market):"
+for market in us kr; do
+curl -fsS --max-time 60 "$URL/api/market/quotes?market=$market" \
+  | python3 -c '
+import json, math, sys
+market = sys.argv[1]
 payload = json.load(sys.stdin)
-rows = payload['data']
-print('   rows:', len(rows), 'asOf:', payload['asOf'])
-if not rows:
-    # 200 OK + 빈 배열 = 캐시 오염 (또는 업스트림 전면 장애) / a 200 with an empty array means a poisoned cache
-    print('   FAIL: empty data array - see docs/runbooks/quotes-cache-poisoning.md', file=sys.stderr)
+rows = payload["data"]
+symbols = {row["symbol"] for row in rows}
+currency = "USD" if market == "us" else "KRW"
+print("   market:", market, "rows:", len(rows), "asOf:", payload["asOf"])
+if len(rows) != 100 or len(symbols) != 100 or not all(
+    row["market"] == market and row["currency"] == currency
+    and math.isfinite(row["price"]) and row["price"] > 0 for row in rows
+):
+    print("   FAIL: incomplete/invalid universe - see docs/runbooks/quotes-cache-poisoning.md", file=sys.stderr)
     sys.exit(1)
-print('   sample:', rows[0]['symbol'], rows[0]['price'])
-"
+print("   sample:", rows[0]["symbol"], rows[0]["price"])
+' "$market"
+done
 
 echo "4) SPA fallback (/stocks/005930.KS):"
 spa_code="$(curl -fsS --max-time 30 "$URL/stocks/005930.KS" -o /dev/null -w '%{http_code}')"

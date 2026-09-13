@@ -328,6 +328,23 @@ def test_unknown_symbol_is_404_and_creates_no_cache_key(client, bedrock, state):
     assert not [key for key in state.cache.l1.store if UNKNOWN_SYMBOL in key]
 
 
+@pytest.mark.parametrize("symbol", ["SO", "009540.KS"])
+def test_new_company_ai_route_accepts_expanded_universe(client, bedrock, symbol):
+    response = client.post(f"/api/ai/stocks/{symbol}")
+    assert response.status_code == 200
+    assert _final(response)["data"]["symbol"] == symbol
+
+
+def test_legacy_symbol_ai_analysis_reuses_canonical_cache(client, bedrock, state):
+    old, canonical = "259960.KQ", "259960.KS"
+    first = _final(client.post(f"/api/ai/stocks/{old}"))
+    second = _final(client.post(f"/api/ai/stocks/{canonical}"))
+    assert first["data"]["symbol"] == second["data"]["symbol"] == canonical
+    assert len(bedrock.stock_calls) == 1
+    assert state.cache.l1.get(f"ai:stock:{canonical}") is not None
+    assert all(old not in key for key in state.cache.l1.store)
+
+
 # ---------------------------------------------------------------------------
 # 레이트리밋 / Rate limiting
 # ---------------------------------------------------------------------------

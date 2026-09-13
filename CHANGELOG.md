@@ -15,9 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**2026-09-13 deployment:** the quality workbench and React Router 7.18.3 are running in the existing production stack (task revision 13). All 904 automated tests and live API/UI/SSE checks passed; npm audit reported zero findings. [Deployment record](docs/deployments/2026-09-13-router7-quality-upgrade.md).
+**2026-09-13 universe expansion:** US100 + KR100 deployed as task revision 14; 1,002 automated tests and live 200-symbol/API/UI/SSE checks passed. [Deployment record](docs/deployments/2026-09-13-universe-100.md).
+
+**Earlier 2026-09-13 deployment:** the quality workbench and React Router 7.18.3 are running in the existing production stack (task revision 13). All 904 automated tests and live API/UI/SSE checks passed; npm audit reported zero findings. [Deployment record](docs/deployments/2026-09-13-router7-quality-upgrade.md).
 
 ### Added
+- Expand the curated universe to **100 US + 100 Korean companies**, with complete names/sectors, a documented catalog and browser coverage for 100-row tables, cross-market search/watchlists and CSV export
 - Add a market workbench with URL-backed scope, tracked-universe breadth (including unchanged stocks), Korean/initial search, sector/movement filters, null-last sorting, density preferences and safe displayed-order CSV export
 - Add an actionable article-analysis entry form, mobile full-column access, accessible panel relationships and a skip link
 - Add strict TypeScript and 15 production-build Chromium scenarios with screenshots, offline API fixtures and CI artifacts
@@ -36,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a post-deploy smoke check that `/api/market/quotes?market=us` returns a non-empty data array — the outage answered 200 OK with an empty array, which no existing check caught
 
 ### Changed
+- Fetch quotes and market caps in one Yahoo batch per market; share the existing 20-second budget with missing-only serial history fallback, reuse batch caps with independent 10-minute L1 expiry, and pin the verified yfinance 1.5.2 adapter
 - Synchronize README, onboarding, architecture, API contracts and reference navigation with the deployed application; add a documentation index separating current guides from historical plans
 - Refine dark/light contrast, typography, spacing and mobile layout; align strip/news/footer timestamps to KST and display the fundamentals' own timestamp
 - Upgrade React Router to 7.18.3, Vitest to 4.1.11 and nanoid to 3.3.19; npm audit reports no vulnerabilities
@@ -43,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Raise the article AI response cap from 2048 to 4096 tokens so long translation-plus-summary outputs are no longer truncated and cached truncated (stock analyses stay at 1024)
 
 ### Fixed
+- Correct five Korean exchange suffixes and the Korean Air / AMOREPACIFIC Holdings / HYBE metadata; canonicalize legacy URLs and browser watchlist/alert symbols without losing saved targets or trigger history
 - Retain cached values after refresh failures, bound and cancel GET requests, refresh both watchlist markets, and distinguish pending searches and failed watchlists from empty results
 - Keep price alerts polling both markets on article pages and other-market views while pending, then stop after the last alert fires or is removed
 - Correct market-scoped open flags and overlaid previous close; recover lazy fundamentals field failures and normalize non-finite ratios before caching
@@ -106,9 +111,12 @@ First production release.
 
 ## [Unreleased]
 
-**2026-09-13 운영 반영:** 품질 개선과 React Router 7.18.3을 기존 스택의 태스크 리비전 13으로 배포했다. 자동 테스트 904개와 실제 API·화면·SSE 검증을 통과했고 npm audit는 0건이다. [배포 기록](docs/deployments/2026-09-13-router7-quality-upgrade.md) 참조.
+**2026-09-13 종목 확대:** 미국 100 + 한국 100기업을 태스크 리비전 14로 배포했다. 자동 테스트 1,002개와 실제 200종목·API·화면·SSE 검증을 통과했다. [배포 기록](docs/deployments/2026-09-13-universe-100.md) 참조.
+
+**이전 2026-09-13 운영 반영:** 품질 개선과 React Router 7.18.3을 기존 스택의 태스크 리비전 13으로 배포했다. 자동 테스트 904개와 실제 API·화면·SSE 검증을 통과했고 npm audit는 0건이다. [배포 기록](docs/deployments/2026-09-13-router7-quality-upgrade.md) 참조.
 
 ### Added
+- 주요 기업 목록을 **미국 100 + 한국 100**으로 확대하고 회사명·업종·검증 출처와 100행 시세·검색·관심·전체 CSV 브라우저 검증 추가
 - URL 시장 선택, 보합 포함 추적 종목 요약, 한글·초성 검색, 섹터·등락 필터, 결측값 마지막 정렬, 표 밀도 저장, 화면 순서 CSV를 제공하는 시장 탐색 도구 추가
 - 기사 분석 입력 화면, 모바일 전체 열, 패널 접근성 연결, 본문 바로가기 추가
 - strict TypeScript와 프로덕션 빌드 대상 Chromium 15개 시나리오·화면 캡처·CI 결과물 보존 추가
@@ -127,6 +135,7 @@ First production release.
 - `/api/market/quotes?market=us`의 data 배열이 비어 있지 않은지 확인하는 배포 후 스모크 검사 추가 — 장애 당시 200 OK + 빈 배열이어서 기존 검사가 모두 놓쳤음
 
 ### Changed
+- 시장별 단일 Yahoo 배치로 시세·시총을 조회하고 누락 종목만 기존 20초 예산 안에서 순차 보완; 배치 시총을 종목별 10분 L1 캐시로 재사용, 검증한 yfinance 1.5.2 어댑터 고정
 - README·온보딩·아키텍처·API 규약·레퍼런스 탐색을 운영 코드에 맞게 동기화하고 현행 안내와 과거 설계 기록을 구분하는 문서 색인 추가
 - 양 테마 대비·서체·간격·모바일 배치 개선, 스트립·뉴스·상태 바 KST 통일, 재무 자체 기준 시각 표시
 - React Router 7.18.3·Vitest 4.1.11·nanoid 3.3.19 보안 업데이트 적용; npm audit 취약점 0건
@@ -134,6 +143,7 @@ First production release.
 - 기사 AI 응답 토큰 상한을 2048에서 4096으로 상향 — 긴 번역+요약 결과가 잘린 채 캐시되지 않음(종목 분석은 1024 유지)
 
 ### Fixed
+- 한국 종목의 잘못된 거래소 접미사 5개와 대한항공·아모레퍼시픽홀딩스·하이브 등의 회사명 정정; 기존 주소·관심·알림의 목표가와 발동 이력을 보존하고 오래된 상세 캐시에도 최신 회사명 적용
 - 갱신 실패 시 기존 데이터 유지, GET 제한시간·취소, 양 시장 관심 시세 갱신, 검색 대기·관심 조회 실패와 빈 상태 구분
 - 기사 화면·다른 시장 화면에서도 대기 가격 알림을 갱신하고, 마지막 대기 알림 발동·삭제 후 폴링 중지
 - 시장별 장 상태·가격 오버레이 전일 종가 수정, 지연 펀더멘털 필드의 부분 실패 복구, 비유한 비율의 캐시 전 정규화

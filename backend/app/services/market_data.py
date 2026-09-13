@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict, Iterable, Iterator, List, Literal, Optional, Sequence, Sized, Tuple
 
 import yfinance as yf
+from yfinance.data import YfData
 
 from app.core import config
 from app.models import Indicator, IndexQuote, Quote
@@ -83,7 +84,7 @@ DOWNLOAD_TIMEOUT = 8
 #     quotes 두 조각 = 2 × QUOTE_FETCH_DEADLINE_MAX(20s)             = 40s
 #     합계                                                            = 48s (천장까지 12s 여유)
 #   남은 12s는 pydantic 재검증·JSON 직렬화·ALB 홉·L2(DynamoDB) 왕복의 몫이다. 조립(summary/sectors)
-#   자체는 ~100행 순수 CPU로 무시할 만하지만, 여유를 0으로 둘 이유는 없다 — 예전 배분(4+6+25+25)은
+#   자체는 ~200행 순수 CPU로 무시할 만하지만, 여유를 0으로 둘 이유는 없다 — 예전 배분(4+6+25+25)은
 #   정확히 60s여서 이 여유가 존재하지 않았다.
 #   그리고 각 단계는 진행 중인 요청 1건만큼 예산을 넘길 수 있다 — 단계가 4개이므로 최대 4건이고,
 #   warm crumb에서 1건 ≈ 8s, cold crumb이면 ≈ 38s다(위 주의사항). 즉 48s는 상한이 아니라 "그만 내는"
@@ -159,15 +160,12 @@ INDICATOR_FETCH_DEADLINE = 5
 #     constant also changes meaning with the symbol count, whereas a per-symbol budget grows with the
 #     universe, gives up sooner on a small market, and makes the clamp point explicit.
 #
-# 현재 유니버스(50심볼)에서는 0.9 × 50 = 45s > 20s이므로 클램프가 유효하다. 즉 실효 헤드룸은
-# 20/50 = 0.4s/심볼 = 실측의 1.33배이며, 그것은 예산 선택이 아니라 위 60s(overview 4단계 순차) /
-# 45s(스케줄러 주기) 천장이 정한 한계다. 3배 열화의 완충은 예산이 아니라 커버리지 게이트 +
-# stale-while-error가 맡는다 — 부분 결과를 캐시에 밀어넣는 대신 마지막 정상 시세를 계속 서빙한다.
-# At the current 50-symbol universe 0.9 × 50 = 45s > 20s, so the clamp binds and the effective headroom
-# is 20/50 = 0.4s per symbol = 1.33× the measured latency. That is a limit set by the ceilings above (60s
-# across the overview's four serial stages, 45s per scheduler cycle), not by this constant; what absorbs a
-# 3× degradation is the coverage gate plus stale-while-error, which keeps serving the last good quotes
-# instead of pushing a thin partial into the cache.
+# 100심볼에서는 순차 history 조회만으로 20초 내 전체 수집을 보장할 수 없다. 따라서 시세는
+# Yahoo quote 엔드포인트의 단일 HTTP 배치를 우선 사용하고, 빠진 심볼의 history 폴백도 같은
+# 20초 예산을 공유한다. 병렬 버스트나 예산 연장 없이 커버리지 게이트 + stale 폴백을 유지한다.
+# At 100 symbols, serial history alone cannot reliably finish within 20s. A single HTTP request to
+# Yahoo's quote endpoint is primary; missing-symbol history fallback shares that same budget.
+# No parallel bursts or extended deadlines; coverage gates and stale fallback remain in force.
 QUOTE_BUDGET_PER_SYMBOL = 0.9  # 실측 0.3s/심볼 × 3배 열화 허용 / measured 0.3s × 3× degradation
 QUOTE_FETCH_DEADLINE_MAX = 20
 
@@ -208,21 +206,21 @@ def _isnan(v: Any) -> bool:
 
 
 def _safe_float(v: Any, default: float = 0.0) -> float:
-    """안전하게 float 변환 (NaN/변환 실패 시 기본값) / Safely convert to float (default on NaN/failure)."""
+    """유한 float 변환 / Convert to a finite float, defaulting on invalid input."""
     try:
         f = float(v)
     except (TypeError, ValueError):
         return default
-    return default if math.isnan(f) else f
+    return f if math.isfinite(f) else default
 
 
 def _safe_int(v: Any, default: int = 0) -> int:
-    """안전하게 int 변환 (NaN/변환 실패 시 기본값) / Safely convert to int (default on NaN/failure)."""
+    """유한 int 변환 / Convert finite input to an int, defaulting on invalid input."""
     try:
         f = float(v)
     except (TypeError, ValueError):
         return default
-    return default if math.isnan(f) else int(f)
+    return int(f) if math.isfinite(f) else default
 
 
 def _warn(event: str, **fields: Any) -> None:
@@ -510,6 +508,78 @@ def fetch_indicators() -> list[Indicator]:
 # 시세 / Quotes
 # ---------------------------------------------------------------------------
 
+def _batch_quotes(
+    symbols: Sequence[str],
+    market: str,
+    currency: str,
+    names: dict,
+    sectors: dict,
+    deadline: float,
+) -> Dict[str, Quote]:
+    """단일 HTTP 요청으로 시세·시총 조회 / Quotes and caps in one HTTP request.
+
+    `yf.download`의 심볼별 history 루프와 다른 실제 배치다. yfinance가 `Ticker.info`에
+    사용하는 인증/쿠키 세션과 quote 엔드포인트를 재사용한다. 내부 어댑터 변경이나 상류
+    장애는 경고 후 순차 history 폴백으로 내려간다.
+    This is a true batch, unlike yf.download's per-symbol history loop. Reuse the quote endpoint
+    and authenticated session behind Ticker.info; adapter/provider failures fall back with a warning.
+    """
+    remaining = deadline - _now()
+    if remaining <= 0:
+        return {}
+    try:
+        payload = YfData().get_raw_json(
+            "https://query1.finance.yahoo.com/v7/finance/quote",
+            params={
+                "symbols": ",".join(symbols),
+                "formatted": "false",
+                "lang": "en-US",
+                "region": "US",
+            },
+            timeout=min(DOWNLOAD_TIMEOUT, remaining),
+        )
+        response = payload["quoteResponse"]
+        rows = response["result"]
+        if response.get("error") or not isinstance(rows, list):
+            raise ValueError("invalid quote response")
+    except Exception as exc:
+        _warn("quote_batch_failed", market=market, error=str(exc))
+        return {}
+
+    wanted = set(symbols)
+    parsed: Dict[str, Quote] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            _warn("quote_batch_row_invalid", market=market, reason="shape")
+            continue
+        symbol = row.get("symbol")
+        if not isinstance(symbol, str) or symbol not in wanted:
+            continue
+        price = _safe_float(row.get("regularMarketPrice"))
+        previous = _safe_float(row.get("regularMarketPreviousClose"))
+        if price <= 0 or previous <= 0 or row.get("currency") != currency:
+            _warn("quote_batch_row_invalid", symbol=symbol, market=market, reason="price_or_currency")
+            continue
+        change, pct = _change(price, previous)
+        cap = _safe_float(row.get("marketCap"))
+        parsed[symbol] = Quote(
+            symbol=symbol,
+            name=names.get(symbol, symbol),
+            name_ko=config.STOCK_NAMES_KO.get(symbol),
+            price=price,
+            change=change,
+            change_pct=pct,
+            volume=max(0, _safe_int(row.get("regularMarketVolume"))),
+            market=market,
+            currency=currency,
+            sector=sectors.get(symbol, ""),
+            market_cap=cap if cap > 0 else None,
+        )
+    if len(parsed) < len(symbols):
+        _warn("quote_batch_partial", market=market, parsed=len(parsed), requested=len(symbols))
+    return parsed
+
+
 def _parse_quotes(
     df,
     symbols: Sequence[str],
@@ -536,7 +606,7 @@ def _parse_quotes(
             latest = sub.iloc[-1]
             prev_row = sub.iloc[-2] if len(sub) > 1 else latest
             price = _safe_float(latest["Close"])
-            if price == 0:
+            if price <= 0:
                 _warn("quote_price_unavailable", symbol=symbol, market=market)
                 continue
             prev_close = _safe_float(prev_row["Close"], price)
@@ -646,17 +716,16 @@ def market_symbols(market: Literal["us", "kr"]) -> list[str]:
 
 def fetch_quotes(market: Literal["us", "kr"]) -> list[Quote]:
     """
-    시장 전체 종목 시세를 심볼별 순차 요청으로 조회 / Fetch a market's quotes with serial per-symbol requests.
+    시장 시세를 단일 배치 + 누락 심볼 순차 폴백으로 조회.
+    Fetch a market in one HTTP batch, with serial history fallback for missing symbols.
 
-    전략 (2026-08-04 라이브 장애 이후) / Strategy (after the 2026-08-04 live incident):
-      1. 1차 패스: config 심볼 순서대로 심볼당 요청 1건, 순차. 동시성 없음 — Yahoo가 심볼 전부를
-         빈 프레임으로 돌려주게 만든 건 배치 크기가 아니라 병렬 버스트(10심볼×5워커)였다.
-         Primary pass: one request per symbol, serial, in config order. No concurrency: what made
-         Yahoo answer with all-empty frames was the parallel burst (10 symbols × 5 workers), not size.
-      2. 재시도 패스: 빠진 심볼만 한 번 더 (지터 백오프 후, 예산이 남아 있을 때만). 전체 재실행은
-         이미 받은 심볼까지 두 번 때리므로 하지 않는다.
-         Retry pass: only the missing symbols, once, after a jittered backoff and only while budget
-         remains; re-running everything would hit the already-parsed symbols twice.
+    전략 / Strategy:
+      1. 배치: Yahoo quote 엔드포인트에 시장 전체를 한 번에 요청한다 (history 병렬화 없음).
+         Batch: one request for the whole market to Yahoo's quote endpoint, without parallel history.
+      2. 순차 폴백: 빠진 심볼만 config 순서대로 history 조회. 여전히 빠진 심볼은 남은 예산
+         안에서 지터 백오프 후 한 번 더 재시도한다.
+         Serial fallback: history for missing symbols in config order, then at most one jittered
+         retry for still-missing symbols while budget remains.
       3. 커버리지 판정: 파싱 성공/요청 비율이 `QUOTE_MIN_COVERAGE` 이상이면 부분 결과를 반환하고
          경고, 미달이면 `QuotesUnavailableError`.
          Coverage gate: at or above `QUOTE_MIN_COVERAGE` the partial result is returned with a
@@ -689,7 +758,10 @@ def fetch_quotes(market: Literal["us", "kr"]) -> list[Quote]:
         return []
 
     deadline = _now() + _quote_budget(len(symbols))
-    parsed = _quote_pass(symbols, market, currency, names, sectors, deadline, "primary")
+    parsed = _batch_quotes(symbols, market, currency, names, sectors, deadline)
+    missing = [symbol for symbol in symbols if symbol not in parsed]
+    if missing:
+        parsed.update(_quote_pass(missing, market, currency, names, sectors, deadline, "primary"))
 
     missing = [symbol for symbol in symbols if symbol not in parsed]
     if missing:

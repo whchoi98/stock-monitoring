@@ -1,6 +1,6 @@
 /**
- * 2026-09-13 공개 API 스냅샷을 바탕으로 화면을 검증한다. 파생 종목·기간 응답과 AI는 검증용 모의 응답이다.
- * Based on public API snapshots captured 2026-09-13, with synthetic symbol/period variants and AI output.
+ * 2026-09-13 공개 API 및 100+100종목 시세 스냅샷을 사용한다. 파생 종목·기간 응답과 AI는 모의 응답이다.
+ * Public API and 100+100 quote snapshots from 2026-09-13, with synthetic detail/period variants and AI output.
  * No upstream service is contacted.
  */
 import { readFileSync } from 'node:fs'
@@ -28,7 +28,8 @@ export interface ApiState {
 
 export async function mockApi(page: Page): Promise<ApiState> {
   const state: ApiState = { failedMarkets: new Set(), aiRequests: 0 }
-  await page.clock.setFixedTime(new Date('2026-09-13T01:56:00Z'))
+  const latestQuote = Math.max(Date.parse(fixtures.us.asOf), Date.parse(fixtures.kr.asOf))
+  await page.clock.setFixedTime(new Date(latestQuote + 60_000))
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const request = route.request()
     const url = new URL(request.url())

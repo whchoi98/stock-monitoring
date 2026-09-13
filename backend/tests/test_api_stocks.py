@@ -8,7 +8,7 @@ from typing import get_args
 
 import pytest
 
-from app.api.stocks import Period
+from app.api.stocks import Period, detail_view
 from app.core import config
 from app.services.simulation import build_order_book
 from tests.conftest import (
@@ -68,6 +68,25 @@ def test_detail_falls_back_to_cached_price_without_quotes_cache(client, services
     assert response.status_code == 200
     assert response.json()["data"]["price"] == FAKE_DETAIL_PRICE
     # 상세 라우트가 시장 전체 시세 조회를 유발하지 않는다 / The detail route triggers no market-wide quotes fetch
+    assert services.calls["fetch_quotes"] == 0
+
+
+async def test_catalog_corrections_apply_to_warm_detail_without_mutating_cache(state, services):
+    symbol = "003490.KS"
+    cached = services.fetch_detail(symbol).model_dump(mode="json")
+    cached.update(name="Outdated company", name_ko="이전 회사명", sector="Wrong")
+    as_of = "2026-09-12T22:00:00+00:00"
+    state.cache.l1.set(f"detail:{symbol}", cached, config.FUNDAMENTALS_TTL, as_of)
+
+    detail, returned_as_of = await detail_view(state, symbol)
+
+    assert detail["name"] == config.STOCK_NAMES[symbol]
+    assert detail["name_ko"] == config.STOCK_NAMES_KO[symbol]
+    assert detail["sector"] == config.STOCK_SECTORS[symbol]
+    assert detail["price"] == cached["price"]
+    assert returned_as_of == as_of
+    assert cached["name"] == "Outdated company"
+    assert services.calls["fetch_detail"] == 1
     assert services.calls["fetch_quotes"] == 0
 
 
@@ -225,6 +244,30 @@ def test_symbol_is_normalized_to_the_universe_form(client, state, services):
 
     assert services.calls["fetch_detail"] == 1
     assert list(state.cache.l1.store) == [f"detail:{US_SYMBOL}"]
+
+
+@pytest.mark.parametrize("symbol", ["SO", "009540.KS"])
+def test_new_companies_work_across_stock_routes(client, state, symbol):
+    for suffix in ("", "/chart", "/news", "/orderbook", "/investors"):
+        response = client.get(f"/api/stocks/{symbol}{suffix}")
+        assert response.status_code == 200, (symbol, suffix)
+    assert state.cache.l1.get(f"detail:{symbol}") is not None
+
+
+@pytest.mark.parametrize("code", ["259960", "326030", "323410", "361610", "352820"])
+def test_legacy_exchange_alias_reuses_canonical_stock_cache(client, state, services, code):
+    old, canonical = f"{code}.KQ", f"{code}.KS"
+    response = client.get(f"/api/stocks/{old.lower()}")
+    assert response.status_code == 200
+    assert response.json()["data"]["symbol"] == canonical
+    assert client.get(f"/api/stocks/{canonical}").status_code == 200
+    assert services.calls["fetch_detail"] == 1
+    assert state.cache.l1.get(f"detail:{canonical}") is not None
+    assert state.cache.l1.get(f"detail:{old}") is None
+
+
+def test_unknown_exchange_alias_is_not_guessed(client):
+    assert client.get("/api/stocks/005930.KQ").status_code == 404
 
 
 def test_detail_carries_the_korean_name(client):

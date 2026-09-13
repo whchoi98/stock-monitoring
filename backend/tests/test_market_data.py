@@ -19,6 +19,12 @@ LOGGER_NAME = "app.services.market_data"
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(autouse=True)
+def history_fallback(monkeypatch):
+    """This module exercises serial history fallback; the batch contract has its own suite."""
+    monkeypatch.setattr(market_data, "_batch_quotes", lambda *args, **kwargs: {})
+
+
+@pytest.fixture(autouse=True)
 def sleeps(monkeypatch) -> list:
     """
     재시도 백오프를 가로챈다 (어떤 테스트도 실제 초를 태우지 않는다).
@@ -113,7 +119,7 @@ def test_fetch_indices_change(monkeypatch):
 def test_fetch_quotes_kr_currency(monkeypatch):
     monkeypatch.setattr(market_data.yf, "download", fake_download)
     out = market_data.fetch_quotes("kr")
-    assert len(out) == 50 and out[0].currency == "KRW" and out[0].symbol.endswith((".KS", ".KQ"))
+    assert len(out) == len(config.KR_STOCKS) and out[0].currency == "KRW" and out[0].symbol.endswith((".KS", ".KQ"))
 
 
 # ---------------------------------------------------------------------------

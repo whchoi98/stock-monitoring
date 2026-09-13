@@ -11,6 +11,8 @@
 
 ## Overview
 
+Since 2026-09-13 the universe is 100 companies per market. Normal quotes use one HTTP batch; serial history is a bounded missing-only fallback. Inspect `quote_batch_failed`/`quote_batch_partial` and coverage logs before considering a cache purge. The historical 50-symbol incident below remains unchanged. [ADR-004](../decisions/ADR-004-expanded-universe-batch-quotes.md).
+
 Recover from a stock table that renders blank while the rest of the dashboard looks healthy. The cause
 is a *fresh empty* cache entry: an empty quote list was stored as a success, and because it is fresh
 (24h TTL) neither the stale-while-error fallback nor a normal request can displace it. This runbook
@@ -114,7 +116,7 @@ aws ecs wait services-stable --region ap-northeast-2 \
 
 - [ ] `curl -fsS "<CloudFrontURL>/api/market/quotes?market=us"` returns a non-empty `data` array.
 - [ ] Same for `?market=kr`.
-- [ ] `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` passes all 5 checks (check 3 prints `rows: 50`).
+- [ ] `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` passes all 5 checks (check 3 prints `rows: 100` for both markets).
 - [ ] `/api/health` shows `sources.yahoo` = `ok` and the `quotes:*` ages reset every cycle.
 - [ ] The UI stock table renders rows for both markets.
 
@@ -145,6 +147,8 @@ behaviour — wait for upstream and let the scheduler repopulate the cache.
 # 한국어
 
 ## 개요
+
+2026-09-13부터 시장별 100기업이다. 정상 시세는 단일 HTTP 배치, 순차 history는 제한된 누락분 폴백이다. 캐시 삭제 전에 `quote_batch_failed`/`quote_batch_partial`과 커버리지 로그를 확인한다. 아래 50심볼 장애 기록은 당시 상황을 유지한다. [ADR-004](../decisions/ADR-004-expanded-universe-batch-quotes.md).
 
 대시보드의 나머지는 정상인데 종목 테이블만 빈 화면일 때 복구하는 절차. 원인은 *신선한 빈* 캐시
 항목이다: 빈 시세 리스트가 성공으로 저장됐고, 신선하기 때문에(TTL 24시간) stale-while-error 폴백도
@@ -246,7 +250,7 @@ aws ecs wait services-stable --region ap-northeast-2 \
 
 - [ ] `curl -fsS "<CloudFrontURL>/api/market/quotes?market=us"`가 비어 있지 않은 `data` 배열 반환.
 - [ ] `?market=kr`도 동일.
-- [ ] `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` 5개 검사 전부 통과 (검사 3이 `rows: 50` 출력).
+- [ ] `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` 5개 검사 전부 통과 (검사 3이 양 시장 모두 `rows: 100` 출력).
 - [ ] `/api/health`의 `sources.yahoo`가 `ok`이고 `quotes:*` age가 매 사이클 리셋됨.
 - [ ] UI 종목 테이블이 두 시장 모두 행을 렌더링.
 
