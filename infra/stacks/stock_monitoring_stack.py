@@ -184,6 +184,13 @@ class StockMonitoringStack(cdk.Stack):
             ),
         )
 
+        # GuardDuty 런타임 모니터링은 에이전트 컨테이너를 추가하고 그 이미지를 실행 역할로 내려받는다.
+        # 저장소는 AWS 소유 계정에 있고 계정은 리전마다 다르다(이 값은 ap-northeast-2용).
+        # GuardDuty pulls its agent image with the execution role; the account differs per region.
+        task_def.add_to_execution_role_policy(iam.PolicyStatement(
+            actions=["ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"],
+            resources=["arn:aws:ecr:ap-northeast-2:914738172881:repository/aws-guardduty-agent-fargate"]))
+
         # 최소 권한: 백엔드 L2가 실제로 쓰는 것은 GetItem/PutItem뿐이고, 그 외는 배치/쿼리
         # 여유분이다. 테이블 ARN 한정 (GSI 없음).
         # Least privilege: the backend L2 only issues GetItem/PutItem; the rest is headroom.
