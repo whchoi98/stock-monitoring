@@ -164,7 +164,7 @@ class StockMonitoringStack(cdk.Stack):
             "app",
             image=ecs.ContainerImage.from_docker_image_asset(image),
             port_mappings=[ecs.PortMapping(container_port=CONTAINER_PORT)],
-            # BEDROCK_MODEL_ID는 넣지 않는다: 코드 기본값(global.anthropic.claude-sonnet-4-6)이
+            # BEDROCK_MODEL_ID는 넣지 않는다: 코드 기본값(global.anthropic.claude-sonnet-5-6)이
             # 검증된 운영 값이므로 env로 덮어쓰면 오히려 위험하다.
             # BEDROCK_MODEL_ID is intentionally absent: the code default is the verified value.
             environment={

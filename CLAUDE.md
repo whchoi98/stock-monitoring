@@ -8,7 +8,7 @@ Real-time stock monitoring dashboard on Yahoo Finance data — quotes, charts, f
 - 프로덕션 / Production: https://d2wa9w1vbqlndl.cloudfront.net (`ap-northeast-2`, `StockMonitoringStack`)
 - 데이터 소스: Yahoo Finance (yfinance) — KRX Open API는 키 미승인으로 보류 / KRX Open API deferred (key not approved)
 - 종목: 미국 100 + 한국 100기업, 시장별 단일 시세·시총 배치 + 누락분 순차 폴백 / 100 US + 100 KR curated companies, batch quotes/caps with serial fallback.
-- AI 분석: Amazon Bedrock `global.anthropic.claude-sonnet-4-6`
+- AI 분석: Amazon Bedrock `global.anthropic.claude-sonnet-5-6`
 - 설계 근거 / Design spec: `docs/superpowers/specs/2026-08-01-stock-monitoring-design.md`
 
 ## Tech Stack

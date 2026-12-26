@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a post-deploy smoke check that `/api/market/quotes?market=us` returns a non-empty data array — the outage answered 200 OK with an empty array, which no existing check caught
 
 ### Changed
+- Move AI analysis to Claude Sonnet 5.6 (`global.anthropic.claude-sonnet-5-6`) at low thinking effort, double the response caps to 8192 (article) / 2048 (stock) because thinking tokens count toward them, and report a refused or empty answer as `ai_failed` instead of caching it
 - Fetch quotes and market caps in one Yahoo batch per market; share the existing 20-second budget with missing-only serial history fallback, reuse batch caps with independent 10-minute L1 expiry, and pin the verified yfinance 1.5.2 adapter
 - Synchronize README, onboarding, architecture, API contracts and reference navigation with the deployed application; add a documentation index separating current guides from historical plans
 - Refine dark/light contrast, typography, spacing and mobile layout; align strip/news/footer timestamps to KST and display the fundamentals' own timestamp
@@ -135,6 +136,7 @@ First production release.
 - `/api/market/quotes?market=us`의 data 배열이 비어 있지 않은지 확인하는 배포 후 스모크 검사 추가 — 장애 당시 200 OK + 빈 배열이어서 기존 검사가 모두 놓쳤음
 
 ### Changed
+- AI 분석 모델을 Claude Sonnet 5.6(`global.anthropic.claude-sonnet-5-6`, 추론 강도 low)으로 변경. 추론 토큰이 상한에 포함되므로 응답 상한을 8192(기사) / 2048(종목)로 두 배 상향하고, 거절되거나 빈 응답은 캐시하지 않고 `ai_failed`로 처리
 - 시장별 단일 Yahoo 배치로 시세·시총을 조회하고 누락 종목만 기존 20초 예산 안에서 순차 보완; 배치 시총을 종목별 10분 L1 캐시로 재사용, 검증한 yfinance 1.5.2 어댑터 고정
 - README·온보딩·아키텍처·API 규약·레퍼런스 탐색을 운영 코드에 맞게 동기화하고 현행 안내와 과거 설계 기록을 구분하는 문서 색인 추가
 - 양 테마 대비·서체·간격·모바일 배치 개선, 스트립·뉴스·상태 바 KST 통일, 재무 자체 기준 시각 표시

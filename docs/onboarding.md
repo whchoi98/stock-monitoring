@@ -87,7 +87,7 @@ cd frontend && npm run dev               # Vite dev server
 Local behavior notes:
 
 - **No DynamoDB needed locally.** On startup the app probes the cache table; if unreachable it logs `l2_unavailable` and continues with the in-memory L1 only. That warning is normal in local development.
-- **AI endpoints need AWS credentials** with `bedrock:InvokeModelWithResponseStream` (the task policy also grants `bedrock:InvokeModel`) (model `global.anthropic.claude-sonnet-4-6`, region ap-northeast-2). Availability failures after streaming starts arrive as SSE `final` with `{"error":"ai_unavailable","status":503}`; the HTTP response is already 200. Ordinary market data remains usable.
+- **AI endpoints need AWS credentials** with `bedrock:InvokeModelWithResponseStream` (the task policy also grants `bedrock:InvokeModel`) (model `global.anthropic.claude-sonnet-5-6`, region ap-northeast-2). Availability failures after streaming starts arrive as SSE `final` with `{"error":"ai_unavailable","status":503}`; the HTTP response is already 200. Ordinary market data remains usable.
 - Run uvicorn with **exactly one worker** (the default). The L1 cache and the AI concurrency semaphore are per-process.
 - Environment variables (all optional locally): `CACHE_TABLE`, `BEDROCK_REGION`, `BEDROCK_MODEL_ID`, `STATIC_DIR` — see `backend/app/core/config.py` for defaults.
 
@@ -238,7 +238,7 @@ cd frontend && npm run dev               # Vite dev 서버
 로컬 동작 참고:
 
 - **로컬에서는 DynamoDB가 필요 없다.** 기동 시 캐시 테이블에 프로브를 보내고, 접근 불가면 `l2_unavailable` 경고 후 인메모리 L1만으로 계속 동작한다. 이 경고는 로컬 개발에서 정상이다.
-- **AI 엔드포인트는 AWS 자격 증명이 필요하다** — `bedrock:InvokeModelWithResponseStream` (태스크 정책은 `bedrock:InvokeModel`도 허용) (모델 `global.anthropic.claude-sonnet-4-6`, 리전 ap-northeast-2). 스트리밍 시작 후 가용성 실패는 SSE `final`의 `{"error":"ai_unavailable","status":503}`으로 전달하며 HTTP는 이미 200이다. 일반 시장 데이터 조회는 계속 사용할 수 있다.
+- **AI 엔드포인트는 AWS 자격 증명이 필요하다** — `bedrock:InvokeModelWithResponseStream` (태스크 정책은 `bedrock:InvokeModel`도 허용) (모델 `global.anthropic.claude-sonnet-5-6`, 리전 ap-northeast-2). 스트리밍 시작 후 가용성 실패는 SSE `final`의 `{"error":"ai_unavailable","status":503}`으로 전달하며 HTTP는 이미 200이다. 일반 시장 데이터 조회는 계속 사용할 수 있다.
 - uvicorn 워커는 **정확히 1개**(기본값)로 실행한다. L1 캐시와 AI 동시 실행 세마포어가 프로세스 단위다.
 - 환경변수(로컬에서는 전부 선택): `CACHE_TABLE`, `BEDROCK_REGION`, `BEDROCK_MODEL_ID`, `STATIC_DIR` — 기본값은 `backend/app/core/config.py` 참조.
 

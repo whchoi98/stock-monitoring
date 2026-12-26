@@ -31,6 +31,6 @@ bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net \
   AWS 자격증명으로 재조회). 계정은 `CDK_DEFAULT_ACCOUNT`에서 읽는다.
 - 컨테이너 이미지 빌드 컨텍스트는 **repo 루트** (루트 `Dockerfile`이 frontend+backend 멀티스테이지 빌드).
 - 컨테이너 헬스체크는 태스크 정의에 재선언되어 있다 — ECS는 이미지의 HEALTHCHECK를 무시한다.
-- Bedrock 모델 ID는 `global.anthropic.claude-sonnet-4-6` (ap-northeast-2에는 `global.` 프리픽스만 존재).
+- Bedrock 모델 ID는 `global.anthropic.claude-sonnet-5-6` (ap-northeast-2에는 `global.` 프리픽스만 존재).
 - Fargate 태스크 수를 늘리면 L1 캐시·레이트리밋이 태스크별로 갈라진다는 점을 고려할 것 (backend/CLAUDE.md 참조).
 - 주석은 한국어+영어 병기 유지 / Keep comments bilingual ko+en.

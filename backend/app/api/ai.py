@@ -532,7 +532,12 @@ async def _analysis_stream(
                                 parts.append(payload["text"])
                             yield _sse(event, payload)
 
-                    data = build_data("".join(parts))
+                    text = "".join(parts)
+                    if not text.strip():
+                        # 추론만 하고 본문 없이 끝난 응답을 6시간 캐시하지 않는다
+                        # Never cache an answer that ended with thinking only and no text
+                        raise bedrock_ai.BedrockCallError("model returned no text")
+                    data = build_data(text)
                     await state.cache.put(key, data, config.AI_TTL)
                     # put이 찍은 asOf를 그대로 쓴다 - 스트림 응답과 이후 캐시 응답의 asOf가 어긋나면 안 된다
                     # Reuse the asOf `put` stamped: the streamed response and later cache hits must agree

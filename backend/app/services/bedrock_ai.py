@@ -39,17 +39,23 @@ logger = logging.getLogger(__name__)
 # `ai_stream_truncated`(stop_reason=max_tokens)로 잘렸다 - 긴 영문 기사의 번역+요약 전문은 2048에
 # 들어가지 않으며, 잘린 결과가 그대로 AI_TTL(6h) 동안 캐시된다(사용자는 재시도로도 복구할 수 없다).
 # 4096은 여유를 두 배로 벌어 준다. SSE 전환으로 wall-clock 우려는 사라졌고(델타가 연결을 살려 둔다),
-# 비용은 실제로 더 필요한 기사에서만 늘어난다. 종목 상한은 1024 그대로다 - 짧은 한국어 코멘트라
-# 절단이 관측되지 않았고, 시나리오별 상한 분리가 `ai_stream_truncated` 신호의 의미를 지켜 준다.
+# 비용은 실제로 더 필요한 기사에서만 늘어난다. 종목 상한은 따로 둔다 - 시나리오별 상한 분리가
+# `ai_stream_truncated` 신호의 의미를 지켜 준다.
+# 2026-12-26 Sonnet 5.6으로 올리면서 둘 다 두 배로 올렸다(4096 -> 8192, 1024 -> 2048): 추론이 항상 켜져
+# 있어 추론 토큰이 상한에 포함되고, 같은 글도 토큰을 더 많이 센다.
 # The article cap was raised 2048 -> 4096 with user approval on 2026-08-04: a live end-to-end run had two
 # real article analyses cut short by `ai_stream_truncated` (stop_reason=max_tokens). A full
 # translation+summary of a longer English article does not fit in 2048, and the truncated output is then
 # cached for AI_TTL (6h), so a retry cannot repair it. 4096 doubles the headroom. SSE removed the
 # wall-clock concern (the deltas keep the connection alive), and cost only grows for the articles that
-# genuinely need the room. The stock cap stays 1024: no truncation was ever observed for its short Korean
-# commentary, and keeping the two caps separate is what gives `ai_stream_truncated` its meaning.
-ARTICLE_MAX_TOKENS = 4096
-STOCK_MAX_TOKENS = 1024
+# genuinely need the room. The stock cap is separate: keeping the two apart is what gives
+# `ai_stream_truncated` its meaning.
+# Both doubled on 2026-12-26 with the move to Sonnet 5.6 (4096 -> 8192, 1024 -> 2048): thinking is always on
+# and counts toward the cap, and the same text counts as more tokens.
+ARTICLE_MAX_TOKENS = 8192
+STOCK_MAX_TOKENS = 2048
+# 추론 강도 - 짧은 코멘트와 번역·요약이라 low / Thinking effort: low, for short commentary and translation
+MODEL_EFFORT = "low"
 # 프롬프트에 담는 사용자 질문 최대 길이 — 모델 계층(`MAX_QUESTION_LEN`)과 같은 값, 여기서 한 번 더 자른다
 # Maximum user-question length carried in the prompt: the same as the model layer's `MAX_QUESTION_LEN`, clipped once more here
 QUESTION_LIMIT = 200
@@ -215,7 +221,8 @@ async def stream_invoke(prompt: str, max_tokens: int) -> AsyncIterator[str]:
     event (or a botocore read timeout when the wire is quiet), never by a whole drained stream.
 
     `stopReason == "max_tokens"`는 진짜 절단 시그널이라 경고로 남긴다 (시나리오별 max_tokens 분리 덕에
-    이 로그가 의미를 갖는다). / A max_tokens stop is logged as the truncation signal it is.
+    이 로그가 의미를 갖는다). `"refusal"`은 실패로 올린다.
+    A max_tokens stop is logged as the truncation signal it is; a refusal is raised as a failure.
 
     Raises:
         BedrockUnavailableError: 자격 증명 없음 / 모델 접근 거부 / no credentials or access denied.
@@ -259,6 +266,7 @@ async def stream_invoke(prompt: str, max_tokens: int) -> AsyncIterator[str]:
                 modelId=config.BEDROCK_MODEL_ID,
                 messages=[{"role": "user", "content": [{"text": prompt}]}],
                 inferenceConfig={"maxTokens": max_tokens},
+                additionalModelRequestFields={"output_config": {"effort": MODEL_EFFORT}},
             )
             stream = response["stream"]
             for event in stream:
@@ -294,6 +302,9 @@ async def stream_invoke(prompt: str, max_tokens: int) -> AsyncIterator[str]:
             elif kind == _QUEUE_STOP:
                 if value == "max_tokens":
                     _warn("ai_stream_truncated", stop_reason=value, max_tokens=max_tokens)
+                elif value in ("refusal", "content_filtered"):
+                    # 거절된 부분 응답이 정상 결과로 캐시되면 안 된다 / a refused partial answer must not be cached
+                    _raise_mapped(BedrockCallError("model refused the request"), "ai_stream_refused")
             elif kind == _QUEUE_ERROR:
                 _raise_mapped(value, "ai_stream_failed")
             else:

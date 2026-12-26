@@ -34,7 +34,7 @@ The 200-company universe and React Router **7.18.3** are deployed to the existin
 - **Interactive price charts** — Candlestick charts over 1W / 1M / 3M / 6M / 1Y / 5Y (1W in hourly bars, 5Y in weekly bars) rendered with lightweight-charts: MA5/MA20, Bollinger Bands, golden/dead-cross markers, LVL reference lines (previous close, 52-week high/low), and volume, RSI(14) and MACD(12,26,9) sub-panes sharing one crosshair, and a candle ⇄ OHLC data-table view
 - **Fundamentals and news** — Per-stock financial metrics plus a US/KR RSS news wire with language tabs (all / 한국어 / English) and a title-keyword filter; article bodies are fetched behind SSRF guards, a 20 s total fetch deadline and a 2 MB decompressed-size cap with decompression-bomb bounds
 - **Article-analysis entry** — Open `/articles`, enter a public article URL, optionally add its title and select the language, then submit. Opening the form makes no AI request; article links reuse the same SSE result screen.
-- **AI analysis with Amazon Bedrock** — Stock and news-article analysis with Claude (`global.anthropic.claude-sonnet-4-6`) streamed over SSE (`phase` → `delta`* → `final`); the stock panel accepts a free-form question (1–200 chars, with presets) that is normalised and fenced inside the prompt and cached per question; guarded by a per-IP rate limit, a 6-hour result cache and a global concurrency cap
+- **AI analysis with Amazon Bedrock** — Stock and news-article analysis with Claude (`global.anthropic.claude-sonnet-5-6`) streamed over SSE (`phase` → `delta`* → `final`); the stock panel accepts a free-form question (1–200 chars, with presets) that is normalised and fenced inside the prompt and cached per question; guarded by a per-IP rate limit, a 6-hour result cache and a global concurrency cap
 - **Korean-name symbol search** — A ⌘K / Ctrl+K / `/` command bar ranks the 200-symbol universe by symbol, Latin name and Korean name (`name_ko`), matching Hangul syllables, initials (초성: "ㅅㅅㅈㅈ" → 삼성전자) and the mixed forms an IME emits mid-composition; KR codes also match without their `.KS`/`.KQ` suffix
 - **Watchlist ★ and price alerts (browser-only)** — Star any symbol from the quote table, the watchlist rail or the stock header; set above/below target-price alerts that actively poll both markets while pending on every screen and fire once (a system notification when permitted, a toast otherwise). Watchlist, alerts and collapsed-panel state live only in `localStorage` — the backend never sees them
 - **Terminal workspace UI (ADR-001)** — Every widget sits in a collapsible `Panel` on a panel grid, with a sticky market strip, a watchlist rail on the stock screen and a status bar (market state, polling cadence, pending alerts, KST clock, layout reset); dark/light themes switch only via `<html data-theme>` tokens, with an amber accent and the Korean up = red / down = blue convention
@@ -52,7 +52,7 @@ flowchart TD
     ECS <-->|"L2 cache R/W (TTL)"| DDB[("DynamoDB<br/>stock-monitoring-cache")]
     ECS -->|"quotes / charts / fundamentals"| YF[("Yahoo Finance<br/>(yfinance)")]
     ECS -->|"RSS + article fetch<br/>(SSRF-guarded)"| NEWS[("US/KR financial news feeds")]
-    ECS <-->|"AI analysis"| BR[("Amazon Bedrock<br/>global.anthropic.claude-sonnet-4-6")]
+    ECS <-->|"AI analysis"| BR[("Amazon Bedrock<br/>global.anthropic.claude-sonnet-5-6")]
     SM[("Secrets Manager<br/>stock-monitoring/origin-verify")] -.->|"custom origin header"| CF
     SM -.->|"listener match rule"| ALB
 ```
@@ -123,7 +123,7 @@ Environment variables read by the backend (`backend/app/core/config.py`). In pro
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `CACHE_TABLE` | DynamoDB table name for the L2 cache | `stock-monitoring-cache` |
-| `BEDROCK_MODEL_ID` | Bedrock cross-region inference profile for AI analysis (`ap-northeast-2` only offers the `global.`-prefixed Sonnet profile) | `global.anthropic.claude-sonnet-4-6` |
+| `BEDROCK_MODEL_ID` | Bedrock cross-region inference profile for AI analysis (`ap-northeast-2` only offers the `global.`-prefixed Sonnet profile) | `global.anthropic.claude-sonnet-5-6` |
 | `BEDROCK_REGION` | AWS region for Bedrock API calls | `ap-northeast-2` |
 
 ## Project Structure
@@ -236,7 +236,7 @@ stock-monitoring은 Yahoo Finance 데이터를 기반으로 한 실시간 주식
 - **인터랙티브 가격 차트** — lightweight-charts 기반 1W / 1M / 3M / 6M / 1Y / 5Y(1주는 시간봉, 5년은 주봉) 캔들스틱 차트: MA5/MA20·볼린저 밴드·골든/데드 크로스 마커·LVL 기준선(전일 종가, 52주 고/저), 크로스헤어를 공유하는 거래량·RSI(14)·MACD(12,26,9) 보조 패널, 캔들 ⇄ OHLC 데이터 표 뷰 전환
 - **재무지표·뉴스** — 종목별 재무 지표와 언어 탭(전체 / 한국어 / English)·제목 키워드 필터를 갖춘 미국/한국 RSS 뉴스 와이어; 기사 본문 조회는 SSRF 가드, 총 데드라인 20초, 2MB 해제 크기 상한(압축 폭탄 방어)을 거친다
 - **기사 분석 입력 화면** — `/articles`에서 공개 기사 URL·선택 제목·언어를 입력하고 제출합니다. 입력 화면을 열기만 해서는 AI를 호출하지 않으며, 뉴스 링크도 같은 SSE 결과 화면을 사용합니다.
-- **Amazon Bedrock AI 분석** — Claude(`global.anthropic.claude-sonnet-4-6`) 기반 종목·뉴스 기사 분석을 SSE(`phase` → `delta`* → `final`)로 스트리밍; 종목 패널은 자유 질문(1~200자, 프리셋 포함)을 받아 정규화·프롬프트 울타리 처리 후 질문별로 캐시하며, IP당 레이트리밋·6시간 결과 캐시·전역 동시 실행 제한으로 비용을 방어
+- **Amazon Bedrock AI 분석** — Claude(`global.anthropic.claude-sonnet-5-6`) 기반 종목·뉴스 기사 분석을 SSE(`phase` → `delta`* → `final`)로 스트리밍; 종목 패널은 자유 질문(1~200자, 프리셋 포함)을 받아 정규화·프롬프트 울타리 처리 후 질문별로 캐시하며, IP당 레이트리밋·6시간 결과 캐시·전역 동시 실행 제한으로 비용을 방어
 - **한글 종목명 검색** — ⌘K / Ctrl+K / `/` 커맨드 바가 200개 유니버스를 심볼·영문명·한글 종목명(`name_ko`)으로 순위 매기며, 한글 음절·초성("ㅅㅅㅈㅈ" → 삼성전자)·IME 조합 중 혼합 입력을 모두 맞추고 KR 코드는 `.KS`/`.KQ` 접미사 없이도 맞춘다
 - **관심 종목 ★·가격 알림 (브라우저 전용)** — 시세 표·워치리스트 레일·종목 헤더의 ★로 관심 종목을 모으고, 상향/하향 목표가 알림을 걸면 어느 화면에서든 양 시장을 폴링하며 판정해 한 번만 울린다(권한 허용 시 시스템 알림, 아니면 토스트). 관심 종목·알림·패널 접힘 상태는 `localStorage`에만 저장되며 백엔드는 모른다
 - **터미널 워크스페이스 UI (ADR-001)** — 모든 위젯이 접을 수 있는 `Panel` 그리드에 담기고, 상단 sticky 마켓 스트립·종목 화면의 워치리스트 레일·하단 상태 바(장 상태·폴링 주기·대기 알림·KST 시계·레이아웃 초기화)를 갖춘다; 다크/라이트 테마는 `<html data-theme>` 토큰으로만 전환, 앰버 액센트, 한국 관례 등락색(상승 빨강 / 하락 파랑)
@@ -254,7 +254,7 @@ flowchart TD
     ECS <-->|"L2 캐시 R/W (TTL)"| DDB[("DynamoDB<br/>stock-monitoring-cache")]
     ECS -->|"시세 / 차트 / 재무지표"| YF[("Yahoo Finance<br/>(yfinance)")]
     ECS -->|"RSS + 기사 본문 조회<br/>(SSRF 가드)"| NEWS[("미국/한국 금융 뉴스 피드")]
-    ECS <-->|"AI 분석"| BR[("Amazon Bedrock<br/>global.anthropic.claude-sonnet-4-6")]
+    ECS <-->|"AI 분석"| BR[("Amazon Bedrock<br/>global.anthropic.claude-sonnet-5-6")]
     SM[("Secrets Manager<br/>stock-monitoring/origin-verify")] -.->|"커스텀 오리진 헤더"| CF
     SM -.->|"리스너 매칭 규칙"| ALB
 ```
@@ -325,7 +325,7 @@ bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net stock-monitoring-alb
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `CACHE_TABLE` | L2 캐시용 DynamoDB 테이블 이름 | `stock-monitoring-cache` |
-| `BEDROCK_MODEL_ID` | AI 분석에 사용하는 Bedrock 크로스리전 추론 프로필 (`ap-northeast-2`에는 `global.` 프리픽스 Sonnet 프로필만 존재) | `global.anthropic.claude-sonnet-4-6` |
+| `BEDROCK_MODEL_ID` | AI 분석에 사용하는 Bedrock 크로스리전 추론 프로필 (`ap-northeast-2`에는 `global.` 프리픽스 Sonnet 프로필만 존재) | `global.anthropic.claude-sonnet-5-6` |
 | `BEDROCK_REGION` | Bedrock API 호출 리전 | `ap-northeast-2` |
 
 ## 프로젝트 구조

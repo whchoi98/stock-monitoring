@@ -515,6 +515,18 @@ def test_bedrock_unavailable_maps_to_final_503_without_leaking_the_error(client,
     assert client.get("/api/health").json()["sources"]["bedrock"] == "degraded"
 
 
+def test_an_answer_without_text_is_a_failure_and_is_not_cached(client, bedrock):
+    """
+    본문 없이 끝난 응답(추론만 하고 종료)은 실패로 알리고 캐시하지 않는다 / An answer with no text fails uncached.
+    """
+    bedrock.stream_deltas = []
+    assert _final(client.post("/api/ai/stocks/AAPL")) == {"error": "ai_failed", "status": 500}
+
+    bedrock.stream_deltas = None
+    assert "error" not in _final(client.post("/api/ai/stocks/AAPL"))
+    assert len(bedrock.stock_calls) == 2
+
+
 def test_bedrock_call_error_maps_to_final_500_without_leaking_the_error(client, bedrock):
     """호출/입력 실패는 final의 500 + 고정 문구 / A call or input failure maps to a final 500 with a fixed detail."""
     bedrock.error = bedrock_ai.BedrockCallError("ValidationException: modelId=secret-model")

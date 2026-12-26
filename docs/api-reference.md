@@ -219,7 +219,7 @@ Ten days of investor flows **derived** from daily volume and close direction —
 
 ### AI (Bedrock)
 
-Both routes call Amazon Bedrock (`global.anthropic.claude-sonnet-4-6`) and are the only endpoints that cost money. They are defended in this order: **(1) per-IP rate limit → (2) result cache → (3) global concurrency cap (2)**. The rate limit precedes the cache, so even cache hits spend budget. Error bodies are fixed strings — exception details never reach the client.
+Both routes call Amazon Bedrock (`global.anthropic.claude-sonnet-5-6`) and are the only endpoints that cost money. They are defended in this order: **(1) per-IP rate limit → (2) result cache → (3) global concurrency cap (2)**. The rate limit precedes the cache, so even cache hits spend budget. Error bodies are fixed strings — exception details never reach the client.
 
 Both are also the only **streaming** endpoints: they answer `text/event-stream` and emit `phase` → `delta`* → `final`. The first event leaves immediately and every delta resets the CloudFront/ALB idle counters, which removes the wall-clock ceiling a long analysis used to hit; every wait (a queued Bedrock or fetch permit, or a follower behind another request for the same key) heartbeats `phase: waiting` every 5 s. A `final` is always the last event.
 
@@ -525,7 +525,7 @@ GET /api/stocks/{symbol}/investors
 
 ### AI (Bedrock)
 
-두 라우트 모두 Amazon Bedrock(`global.anthropic.claude-sonnet-4-6`)을 호출하며 비용이 드는 유일한 엔드포인트다. 방어 순서: **① IP당 레이트리밋 → ② 결과 캐시 → ③ 전역 동시 실행 제한(2)**. 레이트리밋이 캐시보다 앞이라 캐시 히트도 예산을 소비한다. 오류 본문은 고정 문구다 — 예외 상세는 절대 클라이언트로 나가지 않는다.
+두 라우트 모두 Amazon Bedrock(`global.anthropic.claude-sonnet-5-6`)을 호출하며 비용이 드는 유일한 엔드포인트다. 방어 순서: **① IP당 레이트리밋 → ② 결과 캐시 → ③ 전역 동시 실행 제한(2)**. 레이트리밋이 캐시보다 앞이라 캐시 히트도 예산을 소비한다. 오류 본문은 고정 문구다 — 예외 상세는 절대 클라이언트로 나가지 않는다.
 
 또한 유일한 **스트리밍** 엔드포인트다: `text/event-stream`으로 `phase` → `delta`* → `final`을 낸다. 첫 이벤트가 즉시 나가고 델타마다 CloudFront/ALB idle 카운터가 리셋되므로 긴 분석이 걸리던 wall-clock 제약이 사라졌다. 모든 대기 구간(Bedrock·fetch permit 대기, 같은 키를 이미 분석 중인 요청 뒤의 팔로워 대기)은 5초마다 `phase: waiting` 하트비트를 낸다. `final`은 항상 마지막 이벤트다.
 
