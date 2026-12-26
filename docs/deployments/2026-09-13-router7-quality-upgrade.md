@@ -4,7 +4,7 @@
 
 ## 배포 대상
 
-- 계정: `061525506239`
+- 계정: `123456789012`
 - 리전: `ap-northeast-2`
 - 스택: `StockMonitoringStack`
 - ECS 클러스터·서비스: `stock-monitoring`

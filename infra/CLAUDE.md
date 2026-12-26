@@ -27,7 +27,8 @@ bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net \
 ## 주의 / Gotchas
 - `cdk.json`이 `app = ".venv/bin/python3 app.py"`로 venv python을 고정 — 시스템 python으로 실행하지
   말 것. CDK 명령도 항상 `infra/.venv` 경유.
-- `cdk.context.json`은 VPC lookup 캐시 — 함부로 삭제하지 않는다 (삭제 시 AWS 자격증명으로 재조회 필요).
+- `cdk.context.json`은 VPC lookup 캐시 — 키에 계정 ID가 있어 커밋하지 않는다 (없으면 다음 synth가
+  AWS 자격증명으로 재조회). 계정은 `CDK_DEFAULT_ACCOUNT`에서 읽는다.
 - 컨테이너 이미지 빌드 컨텍스트는 **repo 루트** (루트 `Dockerfile`이 frontend+backend 멀티스테이지 빌드).
 - 컨테이너 헬스체크는 태스크 정의에 재선언되어 있다 — ECS는 이미지의 HEALTHCHECK를 무시한다.
 - Bedrock 모델 ID는 `global.anthropic.claude-sonnet-4-6` (ap-northeast-2에는 `global.` 프리픽스만 존재).

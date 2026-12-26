@@ -28,7 +28,7 @@ NAT Gateway를 재활용한다. 데이터는 Yahoo Finance(yfinance)를 단일 �
 
 ## 3. 인프라 아키텍처
 
-- 리전/계정: ap-northeast-2 / 061525506239
+- 리전/계정: ap-northeast-2 / 123456789012
 - VPC: `vpc-0dfa5610180dfa628` (10.100.0.0/16, CloudFormation 스택 CcOnBedrock-Network)
 
 ```

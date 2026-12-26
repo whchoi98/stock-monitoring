@@ -7,7 +7,7 @@
 ## English
 
 ### 1. Overview
-A Python CDK v2 app defining exactly one stack, `StockMonitoringStack`, environment-bound to account `061525506239` / `ap-northeast-2` (required for `Vpc.from_lookup`; the lookup result is pinned into the committed `cdk.context.json`). Deploy with `cd infra && .venv/bin/cdk deploy --require-approval never` (~4 min), then run `scripts/smoke.sh`.
+A Python CDK v2 app defining exactly one stack, `StockMonitoringStack`, environment-bound to the deploying account (`CDK_DEFAULT_ACCOUNT`) / `ap-northeast-2` (required for `Vpc.from_lookup`; the lookup result is cached in the gitignored `cdk.context.json`). Deploy with `cd infra && .venv/bin/cdk deploy --require-approval never` (~4 min), then run `scripts/smoke.sh`.
 
 ### 2. Components
 | Component | Path | Purpose |
@@ -15,7 +15,7 @@ A Python CDK v2 app defining exactly one stack, `StockMonitoringStack`, environm
 | CDK entry point | `infra/app.py` | Instantiates the stack with an explicit `cdk.Environment` |
 | Stack definition | `infra/stacks/stock_monitoring_stack.py` | All resources: cache table, origin-verify secret, ECS, ALB, CloudFront, alarms, outputs (`CloudFrontURL`, `AlbDNS`, `CacheTableName`) |
 | CDK config | `infra/cdk.json` | `app = .venv/bin/python3 app.py` |
-| Context pin | `infra/cdk.context.json` | Committed `Vpc.from_lookup` result — synth is deterministic and offline |
+| Context cache | `infra/cdk.context.json` | Local `Vpc.from_lookup` result, gitignored because its keys hold the account id — while it exists, synth needs no lookup |
 | Dependencies | `infra/requirements.txt` | `aws-cdk-lib` v2 + `constructs` |
 | Image asset | `Dockerfile` (repo root) | `DockerImageAsset(directory=PROJECT_ROOT, platform=LINUX_ARM64)` — the build context is the repo root, derived from the stack file's own path, not the process CWD |
 
@@ -32,7 +32,7 @@ A Python CDK v2 app defining exactly one stack, `StockMonitoringStack`, environm
 - `infra/app.py` — the explicit `cdk.Environment` and why it must stay
 - `infra/stacks/stock_monitoring_stack.py` — section comments `1)`–`10)` walk the whole stack in order
 - `infra/stacks/stock_monitoring_stack.py` — §3 origin-verify secret (`unsafe_unwrap` rationale), §8 listener (default 403 + verified forward), §9 CloudFront (origin request policy rationale)
-- `infra/cdk.context.json` — pinned VPC lookup; delete only if the VPC itself changes
+- `infra/cdk.context.json` — cached VPC lookup, not committed; the next synth with credentials recreates it
 - `docs/superpowers/plans/2026-08-01-infra.md` — the implementation plan this stack was built from
 
 ### 5. Cross-references
@@ -44,7 +44,7 @@ A Python CDK v2 app defining exactly one stack, `StockMonitoringStack`, environm
 ## 한국어
 
 ### 1. 개요
-Python CDK v2 앱이 단일 스택 `StockMonitoringStack`을 정의하며, 계정 `061525506239` / `ap-northeast-2`에 환경 고정되어 있다 (`Vpc.from_lookup`에 필수; lookup 결과는 커밋된 `cdk.context.json`에 pin). 배포는 `cd infra && .venv/bin/cdk deploy --require-approval never`(~4분), 이후 `scripts/smoke.sh` 실행.
+Python CDK v2 앱이 단일 스택 `StockMonitoringStack`을 정의하며, 배포하는 계정(`CDK_DEFAULT_ACCOUNT`) / `ap-northeast-2`에 환경 고정되어 있다 (`Vpc.from_lookup`에 필수; lookup 결과는 git에서 제외한 `cdk.context.json`에 캐시). 배포는 `cd infra && .venv/bin/cdk deploy --require-approval never`(~4분), 이후 `scripts/smoke.sh` 실행.
 
 ### 2. 구성요소
 | 구성요소 | 경로 | 목적 |
@@ -52,7 +52,7 @@ Python CDK v2 앱이 단일 스택 `StockMonitoringStack`을 정의하며, 계�
 | CDK 엔트리포인트 | `infra/app.py` | 명시적 `cdk.Environment`로 스택 생성 |
 | 스택 정의 | `infra/stacks/stock_monitoring_stack.py` | 전체 리소스: 캐시 테이블, 오리진 검증 시크릿, ECS, ALB, CloudFront, 알람, Outputs(`CloudFrontURL`, `AlbDNS`, `CacheTableName`) |
 | CDK 설정 | `infra/cdk.json` | `app = .venv/bin/python3 app.py` |
-| 컨텍스트 pin | `infra/cdk.context.json` | 커밋된 `Vpc.from_lookup` 결과 — synth가 결정적·오프라인 |
+| 컨텍스트 캐시 | `infra/cdk.context.json` | 로컬 `Vpc.from_lookup` 결과. 키에 계정 ID가 있어 git에서 제외 — 있으면 synth가 조회하지 않음 |
 | 의존성 | `infra/requirements.txt` | `aws-cdk-lib` v2 + `constructs` |
 | 이미지 애셋 | `Dockerfile` (리포 루트) | `DockerImageAsset(directory=PROJECT_ROOT, platform=LINUX_ARM64)` — 빌드 컨텍스트는 리포 루트이며 프로세스 CWD가 아니라 스택 파일 위치에서 계산 |
 
@@ -69,7 +69,7 @@ Python CDK v2 앱이 단일 스택 `StockMonitoringStack`을 정의하며, 계�
 - `infra/app.py` — 명시적 `cdk.Environment`와 유지해야 하는 이유
 - `infra/stacks/stock_monitoring_stack.py` — 섹션 주석 `1)`–`10)`이 스택 전체를 순서대로 안내
 - `infra/stacks/stock_monitoring_stack.py` — §3 오리진 검증 시크릿(`unsafe_unwrap` 근거), §8 리스너(기본 403 + 검증 forward), §9 CloudFront(origin request policy 근거)
-- `infra/cdk.context.json` — VPC lookup pin. VPC 자체가 바뀔 때만 삭제
+- `infra/cdk.context.json` — VPC lookup 캐시. 커밋하지 않으며 자격증명이 있는 다음 synth가 다시 만든다
 - `docs/superpowers/plans/2026-08-01-infra.md` — 이 스택의 구현 계획
 
 ### 5. 상호 참조

@@ -2,8 +2,9 @@
 .venv/
 venv/
 
-# CDK synth output (cdk.context.json is committed on purpose - VPC lookup pin)
+# CDK synth output, and the VPC lookup cache (its keys hold the account id)
 cdk.out/
+cdk.context.json
 
 # Python
 __pycache__/
