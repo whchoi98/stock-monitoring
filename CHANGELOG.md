@@ -15,11 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 **2026-09-13 universe expansion:** US100 + KR100 deployed as task revision 14; 1,002 automated tests and live 200-symbol/API/UI/SSE checks passed. [Deployment record](docs/deployments/2026-09-13-universe-100.md).
 
 **Earlier 2026-09-13 deployment:** the quality workbench and React Router 7.18.3 are running in the existing production stack (task revision 13). All 904 automated tests and live API/UI/SSE checks passed; npm audit reported zero findings. [Deployment record](docs/deployments/2026-09-13-router7-quality-upgrade.md).
 
 ### Added
+- Add a market map: every symbol of the selected market as a treemap sized by market cap, coloured by the day's move and grouped by sector, with a readout on hover and links to the stock screen
 - Expand the curated universe to **100 US + 100 Korean companies**, with complete names/sectors, a documented catalog and browser coverage for 100-row tables, cross-market search/watchlists and CSV export
 - Add a market workbench with URL-backed scope, tracked-universe breadth (including unchanged stocks), Korean/initial search, sector/movement filters, null-last sorting, density preferences and safe displayed-order CSV export
 - Add an actionable article-analysis entry form, mobile full-column access, accessible panel relationships and a skip link
@@ -39,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a post-deploy smoke check that `/api/market/quotes?market=us` returns a non-empty data array — the outage answered 200 OK with an empty array, which no existing check caught
 
 ### Changed
+- Start an article AI analysis only when the reader asks for it (ADR-005): an `/articles?url=` address opened directly shows a start button, news links carry `nofollow`, and `robots.txt` excludes `/articles` and `/api/`
+- Judge market hours with the KRX and NYSE calendars (`exchange_calendars`), covering holidays and early closes
+- Serve hashed assets as `immutable` and everything else as `no-cache`; make the browser-test port configurable with `E2E_PORT`
 - Move AI analysis to Claude Sonnet 5.6 (`global.anthropic.claude-sonnet-5-6`) at low thinking effort, double the response caps to 8192 (article) / 2048 (stock) because thinking tokens count toward them, and report a refused or empty answer as `ai_failed` instead of caching it
 - Fetch quotes and market caps in one Yahoo batch per market; share the existing 20-second budget with missing-only serial history fallback, reuse batch caps with independent 10-minute L1 expiry, and pin the verified yfinance 1.5.2 adapter
 - Synchronize README, onboarding, architecture, API contracts and reference navigation with the deployed application; add a documentation index separating current guides from historical plans
@@ -48,6 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Raise the article AI response cap from 2048 to 4096 tokens so long translation-plus-summary outputs are no longer truncated and cached truncated (stock analyses stay at 1024)
 
 ### Fixed
+- Replace two dead news feeds (Yahoo `rssindex` 404, Hankyung 403) with CNBC and Maekyung securities news, and report a partly failed feed fetch as `rss: degraded` instead of `ok`
+- Stop caching a failed company-news fetch as an empty list for 24 hours; refresh company news every 30 minutes
+- Stop repeating a failing upstream fetch for every queued or following request: waiters share the failure and a stale value is held for 30 seconds
 - Correct five Korean exchange suffixes and the Korean Air / AMOREPACIFIC Holdings / HYBE metadata; canonicalize legacy URLs and browser watchlist/alert symbols without losing saved targets or trigger history
 - Retain cached values after refresh failures, bound and cancel GET requests, refresh both watchlist markets, and distinguish pending searches and failed watchlists from empty results
 - Keep price alerts polling both markets on article pages and other-market views while pending, then stop after the last alert fires or is removed
@@ -68,6 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix the clock rendering midnight as 24:xx instead of 00:xx (`hourCycle: 'h23'`)
 
 ### Security
+- Add HSTS, `nosniff`, `SAMEORIGIN` and `Referrer-Policy` headers through CloudFront's managed policy
+- Update React Router to 7.18.8, Vite to 8.4.6 and Vitest to 4.1.12; npm audit drops from 18 findings to 4 moderate ones in the PWA build tools
 - Fence the free-form AI question inside `<question>` delimiters, convert angle brackets to full-width in normalisation and again in the prompt builder so the fence cannot be closed, and pin the prompt to the data scope (no instruction changes, no trade orders)
 - Inflate compressed article bodies from the raw stream in bounded 64KB steps, cap raw reads at 16MB (8× the body cap), refuse codecs that cannot be step-bounded (brotli, zstd) and drop data after end-of-stream, closing the decompression-bomb memory spike (a single request peaked at 148MB before)
 - Harden article fetching after the 2MB cap raise — decode only whitelisted C-implemented charsets with a utf-8 fallback (a hostile `charset=punycode` could stall the event loop for minutes), run fetches under a dedicated concurrency semaphore separate from the Bedrock one, and bound each fetch with a 20s total deadline
@@ -97,7 +108,8 @@ First production release.
 - Guard article fetching against SSRF and cap streamed response bodies at 256KB
 - Bound backtracking in article-extraction regexes to prevent quadratic-time denial of service
 
-[Unreleased]: https://github.com/whchoi98/stock-monitoring/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/whchoi98/stock-monitoring/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/whchoi98/stock-monitoring/releases/tag/v0.2.0
 [0.1.0]: https://github.com/whchoi98/stock-monitoring/releases/tag/v0.1.0
 
 ---
@@ -112,11 +124,14 @@ First production release.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 **2026-09-13 종목 확대:** 미국 100 + 한국 100기업을 태스크 리비전 14로 배포했다. 자동 테스트 1,002개와 실제 200종목·API·화면·SSE 검증을 통과했다. [배포 기록](docs/deployments/2026-09-13-universe-100.md) 참조.
 
 **이전 2026-09-13 운영 반영:** 품질 개선과 React Router 7.18.3을 기존 스택의 태스크 리비전 13으로 배포했다. 자동 테스트 904개와 실제 API·화면·SSE 검증을 통과했고 npm audit는 0건이다. [배포 기록](docs/deployments/2026-09-13-router7-quality-upgrade.md) 참조.
 
 ### Added
+- 시장 지도 추가: 선택한 시장의 전 종목을 시가총액 면적과 등락률 색의 트리맵으로 업종별로 묶어 표시하고, 가리키면 값을 보여주며 누르면 종목 화면으로 이동
 - 주요 기업 목록을 **미국 100 + 한국 100**으로 확대하고 회사명·업종·검증 출처와 100행 시세·검색·관심·전체 CSV 브라우저 검증 추가
 - URL 시장 선택, 보합 포함 추적 종목 요약, 한글·초성 검색, 섹터·등락 필터, 결측값 마지막 정렬, 표 밀도 저장, 화면 순서 CSV를 제공하는 시장 탐색 도구 추가
 - 기사 분석 입력 화면, 모바일 전체 열, 패널 접근성 연결, 본문 바로가기 추가
@@ -136,6 +151,9 @@ First production release.
 - `/api/market/quotes?market=us`의 data 배열이 비어 있지 않은지 확인하는 배포 후 스모크 검사 추가 — 장애 당시 200 OK + 빈 배열이어서 기존 검사가 모두 놓쳤음
 
 ### Changed
+- 기사 AI 분석을 사용자가 요청할 때만 시작(ADR-005): 직접 연 `/articles?url=` 주소는 시작 버튼을 보여주고, 뉴스 링크에 `nofollow`를 붙이며, `robots.txt`에서 `/articles`와 `/api/`를 제외
+- 장중 여부를 KRX·NYSE 거래소 달력(`exchange_calendars`)으로 판정해 휴장일과 조기 폐장을 반영
+- 해시 자산은 `immutable`, 나머지 정적 파일은 `no-cache`로 제공하고 브라우저 테스트 포트를 `E2E_PORT`로 바꿀 수 있게 변경
 - AI 분석 모델을 Claude Sonnet 5.6(`global.anthropic.claude-sonnet-5-6`, 추론 강도 low)으로 변경. 추론 토큰이 상한에 포함되므로 응답 상한을 8192(기사) / 2048(종목)로 두 배 상향하고, 거절되거나 빈 응답은 캐시하지 않고 `ai_failed`로 처리
 - 시장별 단일 Yahoo 배치로 시세·시총을 조회하고 누락 종목만 기존 20초 예산 안에서 순차 보완; 배치 시총을 종목별 10분 L1 캐시로 재사용, 검증한 yfinance 1.5.2 어댑터 고정
 - README·온보딩·아키텍처·API 규약·레퍼런스 탐색을 운영 코드에 맞게 동기화하고 현행 안내와 과거 설계 기록을 구분하는 문서 색인 추가
@@ -145,6 +163,9 @@ First production release.
 - 기사 AI 응답 토큰 상한을 2048에서 4096으로 상향 — 긴 번역+요약 결과가 잘린 채 캐시되지 않음(종목 분석은 1024 유지)
 
 ### Fixed
+- 동작하지 않던 뉴스 피드 2개(Yahoo `rssindex` 404, 한경 403)를 CNBC와 매경 증권으로 교체하고, 일부 피드가 실패하면 `rss`를 `ok`가 아닌 `degraded`로 보고
+- 실패한 종목 뉴스 조회가 빈 목록으로 24시간 캐시되던 문제 수정. 종목 뉴스는 30분마다 갱신
+- 업스트림 장애 때 대기 중이거나 뒤따르는 요청이 실패한 조회를 반복하던 문제 수정. 대기자는 실패를 공유하고 stale 값은 30초 동안 유지
 - 한국 종목의 잘못된 거래소 접미사 5개와 대한항공·아모레퍼시픽홀딩스·하이브 등의 회사명 정정; 기존 주소·관심·알림의 목표가와 발동 이력을 보존하고 오래된 상세 캐시에도 최신 회사명 적용
 - 갱신 실패 시 기존 데이터 유지, GET 제한시간·취소, 양 시장 관심 시세 갱신, 검색 대기·관심 조회 실패와 빈 상태 구분
 - 기사 화면·다른 시장 화면에서도 대기 가격 알림을 갱신하고, 마지막 대기 알림 발동·삭제 후 폴링 중지
@@ -165,6 +186,8 @@ First production release.
 - 시계가 자정을 00:xx 대신 24:xx로 표시하던 문제 수정(`hourCycle: 'h23'`)
 
 ### Security
+- CloudFront 관리형 정책으로 HSTS, `nosniff`, `SAMEORIGIN`, `Referrer-Policy` 헤더 추가
+- React Router 7.18.8, Vite 8.4.6, Vitest 4.1.12로 갱신해 npm audit 결과를 18건에서 4건(PWA 빌드 도구, moderate)으로 축소
 - AI 자유 질의를 `<question>` 울타리 안에 격리하고, 정규화와 프롬프트 조립에서 꺾쇠를 전각으로 바꿔 울타리를 닫을 수 없게 하며, 프롬프트를 데이터 범위에 고정(지시 변경·매매 지시 불이행)
 - 압축된 기사 본문을 원시 스트림에서 64KB 스텝 단위로 해제하고, 원시 읽기를 16MB(본문 캡의 8배)로 제한하며, 스텝 상한을 걸 수 없는 코덱(brotli·zstd)은 거부하고 스트림 종료 이후 데이터는 버려 압축 해제 폭탄 메모리 급증 차단(수정 전 요청 1건 peak 148MB)
 - 2MB 캡 상향 이후 기사 수집 강화 — 화이트리스트(C 구현) 문자셋만 디코드하고 그 외는 utf-8 폴백(악의적 `charset=punycode`가 이벤트 루프를 수 분 정지시킬 수 있었음), Bedrock과 분리된 전용 동시성 세마포어로 fetch 실행, fetch 전체에 20초 총 데드라인 적용
@@ -194,5 +217,6 @@ First production release.
 - 기사 본문 수집에 SSRF 가드 적용 및 스트리밍 응답 본문 256KB 캡 설정
 - 기사 추출 regex의 백트래킹 상한 설정으로 quadratic-time 서비스 거부 공격 차단
 
-[Unreleased]: https://github.com/whchoi98/stock-monitoring/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/whchoi98/stock-monitoring/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/whchoi98/stock-monitoring/releases/tag/v0.2.0
 [0.1.0]: https://github.com/whchoi98/stock-monitoring/releases/tag/v0.1.0

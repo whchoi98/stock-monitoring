@@ -290,7 +290,7 @@ def create_app(state: Optional[AppState] = None, *, background: bool = False) ->
     """
     app = FastAPI(
         title="Stock Monitoring API",
-        version="0.1.0",
+        version="0.2.0",
         lifespan=_lifespan if background else None,
     )
     app.state.ctx = state if state is not None else default_state()

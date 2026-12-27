@@ -1,7 +1,7 @@
 # stock-monitoring
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.1.0-green.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.2.0-green.svg)]()
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB.svg)]()
 [![React](https://img.shields.io/badge/React-19-61DAFB.svg)]()
 <a href="#english"><img src="https://img.shields.io/badge/lang-English-blue.svg" alt="English"></a>
