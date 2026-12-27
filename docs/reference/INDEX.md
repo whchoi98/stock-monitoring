@@ -3,7 +3,7 @@
 Per-layer implementation reference docs for stock-monitoring. Each doc is bilingual (English / 한국어) and follows the same structure: Overview → Components → Key Decisions → Code Pointers → Cross-references.
 stock-monitoring의 계층별 구현 레퍼런스 문서. 모든 문서는 영어/한국어 병기이며 동일한 구조(개요 → 구성요소 → 주요 결정 → 코드 포인터 → 상호 참조)를 따른다.
 
-현행 코드 기준은 React Router 7.18.8이며 마지막으로 기록된 운영 반영은 2026-09-13이다. 전체 탐색은 [문서 안내](../README.md), 변경 요약은 [품질 개선 기록](../quality-upgrade-2026-09-13.md), 운영 증거는 [배포 기록](../deployments/2026-09-13-universe-100.md)을 참조한다.
+현행 코드 기준은 React Router 7.18.8이며 마지막으로 기록된 운영 반영은 2026-12-27의 v0.2.0이다. 전체 탐색은 [문서 안내](../README.md), 변경 요약은 [CHANGELOG](../../CHANGELOG.md), 운영 증거는 [배포 기록](../deployments/2026-12-27-v0.2.0.md)을 참조한다.
 
 <!-- AUTO-MANAGED:references -->
 | Layer | Doc | Scope / 범위 |

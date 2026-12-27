@@ -1,7 +1,7 @@
 # Documentation / 문서 안내
 
-Current implementation and verified deployment baseline: **2026-09-13**.
-현행 구현과 배포 검증 기준일은 **2026-09-13**이다.
+Current implementation and verified deployment baseline: **v0.2.0, 2026-12-27**.
+현행 구현과 배포 검증 기준은 **v0.2.0, 2026-12-27**이다.
 
 | Topic / 주제 | Document / 문서 |
 | --- | --- |
@@ -12,6 +12,7 @@ Current implementation and verified deployment baseline: **2026-09-13**.
 | Implementation details by layer / 계층별 구현 상세 | [Reference index](reference/INDEX.md) |
 | US100 + KR100 catalog and legacy aliases / 200기업 목록·기존 심볼 호환 | [Stock universe](reference/stock-universe.md) |
 | Delivered quality changes and verification / 개선 내용·검증 결과 | [Quality upgrade](quality-upgrade-2026-09-13.md) |
+| v0.2.0 production rollout / v0.2.0 운영 반영 | [Latest deployment](deployments/2026-12-27-v0.2.0.md) |
 | US100 + KR100 production rollout / 200기업 운영 반영 | [Expansion deployment](deployments/2026-09-13-universe-100.md) |
 | Router 7.18.3 production rollout / Router 7.18.3 운영 반영 | [Deployment record](deployments/2026-09-13-router7-quality-upgrade.md) |
 | Missing quote data diagnosis / 시세 누락 진단 | [Quote cache runbook](runbooks/quotes-cache-poisoning.md) |
@@ -20,8 +21,8 @@ Current implementation and verified deployment baseline: **2026-09-13**.
 
 - React 19, React Router **7.18.8**, strict TypeScript, Vite 8, Python 3.12 / FastAPI.
 - **1039 automated tests** (2026-12-27): 507 backend, 512 frontend, 20 Chromium. Build, type checks and lint passed; npm audit reports 4 moderate findings in the PWA build tools ([details](reference/security.md)).
-- Existing AWS `StockMonitoringStack` in `ap-northeast-2`: task revision 14, one healthy application task. The deployment record captures the observed state and image identity, not a promise about all future runs.
-- Markets, stock charts, article input, AI SSE, mobile layout and direct-ALB blocking were checked in production. Test fixtures and local logs are not application fallbacks.
+- Existing AWS `StockMonitoringStack` in `ap-northeast-2`: task revision 16, one healthy application task. The deployment record captures the observed state and image identity, not a promise about all future runs.
+- The v0.2.0 rollout checked both markets, news sources, response headers and direct-ALB blocking in production. Live charts, AI SSE and mobile layout were last checked in September. Test fixtures and local logs are not application fallbacks.
 
 React Router 7.18.8과 1039개 자동 테스트를 기준으로 현행 문서를 작성했다. 운영 기록은 당시 확인한 상태이며 이후 상태는 운영 API와 AWS에서 다시 확인한다. 브라우저 회귀 테스트의 스냅샷·모의 응답은 실제 시세의 대체 데이터로 배포하지 않는다.
 

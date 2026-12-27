@@ -21,9 +21,9 @@ stock-monitoring is a real-time stock monitoring web service built on Yahoo Fina
 
 The [stock universe](docs/reference/stock-universe.md) contains **100 US and 100 Korean companies** selected for this dashboard; it is not a live market-cap ranking. Quotes and market caps use one batch request per market, with bounded serial fallback for missing quotes. Existing Korean ticker aliases, watchlists and price alerts remain usable.
 
-## Current baseline · 2026-09-13
+## Current baseline · v0.2.0 · 2026-12-27
 
-The 200-company universe and React Router **7.18.3** are deployed to the existing `StockMonitoringStack` (`ap-northeast-2`, task revision 14). Verification passed **486 backend + 498 frontend + 18 browser tests = 1002**, strict type checks, build and lint; npm audit reported **0 findings**. See the [documentation index](docs/README.md), [quality changes](docs/quality-upgrade-2026-09-13.md) and [deployment evidence](docs/deployments/2026-09-13-universe-100.md).
+Release [v0.2.0](https://github.com/whchoi98/stock-monitoring/releases/tag/v0.2.0) is deployed to the existing `StockMonitoringStack` (`ap-northeast-2`, task revision 16) with the 200-company universe and React Router **7.18.8**. Verification passed **507 backend + 512 frontend + 20 browser tests = 1039**, strict type checks, build and lint; npm audit reports **4 moderate findings** in the PWA build tools. See the [documentation index](docs/README.md), [changelog](CHANGELOG.md) and [deployment evidence](docs/deployments/2026-12-27-v0.2.0.md).
 
 ## Features
 
@@ -223,9 +223,9 @@ stock-monitoring은 Yahoo Finance 데이터를 기반으로 한 실시간 주식
 
 [종목 목록](docs/reference/stock-universe.md)은 대시보드용으로 선정한 **미국 100기업·한국 100기업**이며 실시간 시가총액 순위는 아닙니다. 시장별 한 번의 배치 요청으로 시세·시총을 받고 누락 종목만 제한 시간 안에서 순차 보완합니다. 기존 한국 종목 주소·관심 목록·가격 알림도 유지합니다.
 
-## 현재 기준 · 2026-09-13
+## 현재 기준 · v0.2.0 · 2026-12-27
 
-미국·한국 각 100기업과 React Router **7.18.3**을 기존 `StockMonitoringStack`(`ap-northeast-2`, 태스크 리비전 14)에 배포했습니다. **백엔드 486 + 프런트엔드 498 + 브라우저 18 = 1002개 테스트**, 타입 검사·빌드·린트를 통과했고 npm audit 결과는 **0건**입니다. [문서 색인](docs/README.md), [품질 개선 내용](docs/quality-upgrade-2026-09-13.md), [운영 배포 검증](docs/deployments/2026-09-13-universe-100.md)을 참고하세요.
+[v0.2.0](https://github.com/whchoi98/stock-monitoring/releases/tag/v0.2.0)을 기존 `StockMonitoringStack`(`ap-northeast-2`, 태스크 리비전 16)에 배포했습니다. 미국·한국 각 100기업과 React Router **7.18.8**을 사용합니다. **백엔드 507 + 프런트엔드 512 + 브라우저 20 = 1039개 테스트**, 타입 검사·빌드·린트를 통과했고 npm audit에는 PWA 빌드 도구의 **moderate 4건**이 남아 있습니다. [문서 색인](docs/README.md), [변경 이력](CHANGELOG.md), [운영 배포 검증](docs/deployments/2026-12-27-v0.2.0.md)을 참고하세요.
 
 ## 주요 기능
 

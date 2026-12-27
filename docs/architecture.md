@@ -13,7 +13,7 @@
 
 **stock-monitoring** is a real-time stock monitoring web service: a single ECS Fargate container serving a FastAPI backend and a pre-built React SPA, fronted by CloudFront and an ALB, backed by a two-tier cache (in-process L1 + DynamoDB L2) over Yahoo Finance data, with AI stock/article analysis via Amazon Bedrock.
 
-- Tech stack: Python 3.12 + FastAPI (backend), React 19 + React Router 7.18.3 + strict TypeScript + Vite 8 (frontend), Python CDK v2 (infra), DynamoDB (cache), Amazon Bedrock `global.anthropic.claude-sonnet-5-6` (AI).
+- Tech stack: Python 3.12 + FastAPI (backend), React 19 + React Router 7.18.8 + strict TypeScript + Vite 8 (frontend), Python CDK v2 (infra), DynamoDB (cache), Amazon Bedrock `global.anthropic.claude-sonnet-5-6` (AI).
 - Primary data flow: a background scheduler pre-warms quotes/overview/news into the tiered cache on market-aware intervals; API routes read through the cache and only hit Yahoo Finance / RSS on a miss (single-flight per key).
 - Production: https://d2wa9w1vbqlndl.cloudfront.net (`StockMonitoringStack`, ap-northeast-2). No network resources are created — the pre-existing `cc-on-bedrock-vpc` is referenced only.
 
@@ -44,7 +44,7 @@
 - **backend/app/models.py** -- pydantic models and the response `envelope` (`{"asOf", "marketOpen", "data"}`).
 
 ### Presentation Layer
-- **frontend/** -- React 19, React Router 7.18.3 and strict TypeScript (Vite 8). Dashboard owns URL-backed US/KR/watch scope; StockDetail combines quotes, charts and research; ArticleAnalysis opens `ArticleStart` when no usable URL is supplied.
+- **frontend/** -- React 19, React Router 7.18.8 and strict TypeScript (Vite 8). Dashboard owns URL-backed US/KR/watch scope; StockDetail combines quotes, charts and research; ArticleAnalysis opens `ArticleStart` when no usable URL is supplied.
 - **Market workbench** -- `quoteFilter`/`quoteCsv` derive one searched, sector/movement-filtered and sorted row list for rendering/export. `marketSummary` computes breadth including unchanged stocks from the same quotes. Browser stores retain watchlists, price alerts, panel collapse and density; mobile full-column mode preserves every field and sorter.
 - **Read lifecycle** -- TanStack Query owns shared server keys. GETs carry a 30-second per-attempt deadline and cancellation. Usable cached data survives refresh failure with `DataNotice`; initial failure, pending markets and empty results stay distinct. Watch mode and pending price alerts explicitly poll both markets, including on article pages.
 - **Charts, research and PWA** -- lightweight-charts supports 1W–5Y, MA/Bollinger/reference lines and synced VOL/RSI/MACD panes. SSE research supports free-form questions and explicit article submission. PWA caching owns the app shell only; API requests remain network-backed and updates require the refresh prompt. Strip/news/footer clocks use KST.
@@ -193,9 +193,9 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 
 ## Operations
 
-- **Verified deployment (2026-09-13):** existing `StockMonitoringStack`, task revision 13, one healthy app task; Router 7.18.3, 904 automated tests, zero npm audit findings and live API/UI/SSE checks. [Deployment record](deployments/2026-09-13-router7-quality-upgrade.md).
+- **Verified deployment (v0.2.0, 2026-12-27):** existing `StockMonitoringStack`, task revision 16, one healthy app task; Router 7.18.8, 1,039 automated tests, 4 moderate npm audit findings in the build tools, and live API and header checks. [Deployment record](deployments/2026-12-27-v0.2.0.md).
 - **Build boundary:** generated frontend output, browser reports, fixtures, screenshots and local artifacts are excluded from the Docker context. Deploy the reviewed cloud assembly to preserve the validated image inputs.
-- **CI:** backend pytest plus frontend strict type checks, lint, Vitest and 15 Chromium scenarios; browser artifacts retained for seven days.
+- **CI:** backend pytest plus frontend strict type checks, lint, Vitest and 20 Chromium scenarios; browser artifacts retained for seven days.
 
 - Deployment: `cd infra && .venv/bin/cdk deploy --require-approval never` (~4 min), then `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` — the step-by-step walkthrough lives in [docs/onboarding.md](onboarding.md).
 - Incident response: start from `GET /api/health` (source status + cache age) and the two CloudWatch alarms. The only incident runbook written so far is [docs/runbooks/quotes-cache-poisoning.md](runbooks/quotes-cache-poisoning.md) (blank stock table = a fresh empty quotes cache entry).
@@ -211,7 +211,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 
 **stock-monitoring**은 실시간 주식 모니터링 웹 서비스다. 단일 ECS Fargate 컨테이너가 FastAPI 백엔드와 빌드된 React SPA를 함께 서빙하고, 그 앞을 CloudFront와 ALB가 감싼다. 데이터는 Yahoo Finance 기반이며 2계층 캐시(프로세스 내 L1 + DynamoDB L2)를 거치고, AI 종목/기사 분석은 Amazon Bedrock으로 수행한다.
 
-- 기술 스택: Python 3.12 + FastAPI(백엔드), React 19 + React Router 7.18.3 + strict TypeScript + Vite 8(프론트엔드), Python CDK v2(인프라), DynamoDB(캐시), Amazon Bedrock `global.anthropic.claude-sonnet-5-6`(AI).
+- 기술 스택: Python 3.12 + FastAPI(백엔드), React 19 + React Router 7.18.8 + strict TypeScript + Vite 8(프론트엔드), Python CDK v2(인프라), DynamoDB(캐시), Amazon Bedrock `global.anthropic.claude-sonnet-5-6`(AI).
 - 기본 데이터 흐름: 백그라운드 스케줄러가 장중/휴장 주기에 맞춰 quotes/overview/news를 계층 캐시에 선제 갱신하고, API 라우트는 캐시를 경유해 읽으며 미스일 때만 Yahoo Finance/RSS를 조회한다(키별 single-flight).
 - 프로덕션: https://d2wa9w1vbqlndl.cloudfront.net (`StockMonitoringStack`, ap-northeast-2). 네트워크 리소스는 생성하지 않으며 기존 `cc-on-bedrock-vpc`를 참조만 한다.
 
@@ -242,7 +242,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 - **backend/app/models.py** -- pydantic 모델과 응답 `envelope`(`{"asOf", "marketOpen", "data"}`).
 
 ### Presentation Layer (표현 계층)
-- **frontend/** -- React 19·React Router 7.18.3·strict TypeScript(Vite 8). Dashboard가 URL 기반 미국/한국/관심 선택을 소유하고, StockDetail이 시세·차트·리서치를 결합하며, ArticleAnalysis는 사용 가능한 URL이 없으면 `ArticleStart`를 연다.
+- **frontend/** -- React 19·React Router 7.18.8·strict TypeScript(Vite 8). Dashboard가 URL 기반 미국/한국/관심 선택을 소유하고, StockDetail이 시세·차트·리서치를 결합하며, ArticleAnalysis는 사용 가능한 URL이 없으면 `ArticleStart`를 연다.
 - **시장 탐색 도구** -- `quoteFilter`/`quoteCsv`가 검색·섹터·등락·정렬을 적용한 같은 행 목록으로 화면과 CSV를 만든다. `marketSummary`는 표와 같은 시세로 보합 포함 집계를 계산한다. 관심·알림·패널 접힘·밀도는 브라우저에 저장하며 모바일 전체 열 보기로 모든 데이터·정렬에 접근한다.
 - **조회 수명** -- TanStack Query의 공유 키를 사용하며 GET에 요청별 30초 제한·취소를 적용한다. 갱신 실패에도 기존 데이터와 `DataNotice`를 유지하고 초기 실패·다른 시장 대기·빈 결과를 구분한다. 관심 목록과 대기 가격 알림은 기사 화면에서도 양 시장을 명시적으로 폴링한다.
 - **차트·리서치·PWA** -- 1W~5Y 차트, MA·볼린저·기준선, 동기 VOL·RSI·MACD 패널과 SSE 자유 질문·기사 분석을 지원한다. PWA는 앱 셸만 캐시하고 API는 네트워크로 요청하며 새 버전은 사용자 새로고침으로 적용한다. 스트립·뉴스·상태 바 시각은 KST다.
@@ -391,9 +391,9 @@ flowchart LR
 
 ## 운영
 
-- **배포 검증(2026-09-13):** 기존 `StockMonitoringStack`, 태스크 리비전 13, 건강한 앱 태스크 1개. Router 7.18.3, 자동 테스트 904개, npm audit 0건과 실제 API·화면·SSE를 확인했다. [배포 기록](deployments/2026-09-13-router7-quality-upgrade.md) 참조.
+- **배포 검증(v0.2.0, 2026-12-27):** 기존 `StockMonitoringStack`, 태스크 리비전 16, 정상 상태의 앱 태스크 1개. Router 7.18.8, 자동 테스트 1,039개, npm audit는 빌드 도구의 moderate 4건이며 운영 API와 응답 헤더를 확인했다. [배포 기록](deployments/2026-12-27-v0.2.0.md) 참조.
 - **빌드 경계:** 프런트 산출물·브라우저 보고서·fixture·캡처·로컬 검증 파일은 Docker 컨텍스트에서 제외한다. 검토한 cloud assembly를 배포해 검증 입력을 유지한다.
-- **CI:** 백엔드 pytest와 프런트 strict 타입 검사·린트·Vitest·Chromium 15개 시나리오를 실행하고 브라우저 결과물을 7일간 보관한다.
+- **CI:** 백엔드 pytest와 프런트 strict 타입 검사·린트·Vitest·Chromium 20개 시나리오를 실행하고 브라우저 결과물을 7일간 보관한다.
 
 - 배포: `cd infra && .venv/bin/cdk deploy --require-approval never` (~4분) 후 `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` — 단계별 절차는 [docs/onboarding.md](onboarding.md)에 있다.
 - 장애 대응: `GET /api/health`(소스 상태 + 캐시 age)와 CloudWatch 알람 2종에서 시작한다. 현재까지 작성된 장애 런북은 [docs/runbooks/quotes-cache-poisoning.md](runbooks/quotes-cache-poisoning.md)(빈 종목 테이블 = 신선한 빈 시세 캐시 항목) 하나뿐이다.

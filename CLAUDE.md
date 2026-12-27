@@ -148,7 +148,7 @@ Format: `ADR-NNN-concise-title.md`
 Per-layer implementation details; read the matching doc before touching a layer.
 
 문서 시작점 / Documentation entry: [docs/README.md](docs/README.md).
-검증·운영 반영 / Verified deployment: [2026-09-13 deployment record](docs/deployments/2026-09-13-universe-100.md) — Router 7.18.3, 1002 tests, npm audit 0 findings, task revision 14.
+검증·운영 반영 / Verified deployment: [2026-12-27 v0.2.0 deployment record](docs/deployments/2026-12-27-v0.2.0.md) — Router 7.18.8, 1039 tests, npm audit 4 moderate (build tools), task revision 16.
 
 <!-- AUTO-MANAGED:references -->
 - [Infrastructure / 인프라](docs/reference/infrastructure.md) — CloudFront → ALB → Fargate(ARM64) 런타임 토폴로지, Dockerfile, 알람, 스모크
