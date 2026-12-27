@@ -359,6 +359,9 @@ class StockMonitoringStack(cdk.Stack):
             # idle timeout already suffices.
             read_timeout=cdk.Duration.seconds(60),
         )
+        # 보안 응답 헤더 - AWS 관리형 정책이라 새 리소스가 없다 (HSTS, nosniff, SAMEORIGIN, Referrer-Policy).
+        # Security response headers through the AWS managed policy, so no new resource (HSTS, nosniff, SAMEORIGIN, Referrer-Policy).
+        security_headers = cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS
         dist = cloudfront.Distribution(
             self,
             "Dist",
@@ -368,6 +371,7 @@ class StockMonitoringStack(cdk.Stack):
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                 cache_policy=cloudfront.CachePolicy.CACHING_DISABLED,
                 origin_request_policy=origin_request_policy,
+                response_headers_policy=security_headers,
                 allowed_methods=cloudfront.AllowedMethods.ALLOW_ALL,
                 compress=True,
             ),
@@ -378,6 +382,7 @@ class StockMonitoringStack(cdk.Stack):
                     origin=origin,
                     viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                     cache_policy=cloudfront.CachePolicy.CACHING_OPTIMIZED,
+                    response_headers_policy=security_headers,
                     compress=True,
                 )
             },
