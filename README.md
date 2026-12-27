@@ -136,7 +136,7 @@ stock-monitoring/
       services/          # Yahoo Finance data, charts, fundamentals, news, simulation, summary, Bedrock AI
       cache/             # Tiered cache (in-memory L1 + DynamoDB L2 + single-flight orchestration)
       core/              # Config (symbol universe, Korean names, TTLs, env), scheduler, market hours
-    tests/               # pytest suite (486)
+    tests/               # pytest suite (507)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API client, react-query hooks, SSE AI-stream hooks, types
@@ -159,19 +159,19 @@ stock-monitoring/
 ## Testing
 
 ```bash
-# Run all tests (backend + frontend) — 486 pytest + 498 vitest
+# Run all tests (backend + frontend) — 507 pytest + 512 vitest
 make test
 
-# Backend only (pytest, 486 tests)
+# Backend only (pytest, 507 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 498 tests) + type check + lint
+# Frontend only (vitest, 512 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days
 ```
 
-Browser regression checks build the production app and start their own server on port 4317. They use public market snapshots and synthetic AI responses, without calling Yahoo/AWS:
+Browser regression checks build the production app and start their own server on port 4317 (set `E2E_PORT` to change it). They use public market snapshots and synthetic AI responses, without calling Yahoo/AWS:
 
 ```bash
 cd frontend
@@ -338,7 +338,7 @@ stock-monitoring/
       services/          # Yahoo Finance 데이터, 차트, 재무지표, 뉴스, 시뮬레이션, 요약, Bedrock AI
       cache/             # 계층형 캐시 (인메모리 L1 + DynamoDB L2 + single-flight 오케스트레이션)
       core/              # 설정(심볼 유니버스·한글 종목명·TTL·env), 스케줄러, 장 운영 시간
-    tests/               # pytest 테스트 (486)
+    tests/               # pytest 테스트 (507)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API 클라이언트, react-query 훅, SSE AI 스트림 훅, 타입
@@ -361,19 +361,19 @@ stock-monitoring/
 ## 테스트
 
 ```bash
-# Run all tests (backend + frontend) — 486 pytest + 498 vitest
+# Run all tests (backend + frontend) — 507 pytest + 512 vitest
 make test
 
-# Backend only (pytest, 486 tests)
+# Backend only (pytest, 507 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 498 tests) + type check + lint
+# Frontend only (vitest, 512 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days
 ```
 
-브라우저 회귀 테스트는 프로덕션 앱을 빌드하고 전용 4317 포트에서 실행합니다. 시장 스냅샷과 테스트용 AI 응답을 사용하므로 Yahoo/AWS를 호출하지 않습니다.
+브라우저 회귀 테스트는 프로덕션 앱을 빌드하고 전용 4317 포트에서 실행합니다(`E2E_PORT`로 변경). 시장 스냅샷과 테스트용 AI 응답을 사용하므로 Yahoo/AWS를 호출하지 않습니다.
 
 ```bash
 cd frontend

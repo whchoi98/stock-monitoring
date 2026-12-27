@@ -33,6 +33,7 @@ The visual layer is a **terminal design language** (ADR-001, 2026-09-06), refere
 - **Density over decoration**: 14px body, 8px panel radius, 12px workspace gap, 1px borders, `tabular-nums` everywhere; panel heads never shrink (`flex-shrink: 0`) so wrapped actions cannot spill over the first row of a height-capped panel.
 - **Indices live in the market strip**, not in cards: they are visible on every screen, and the dashboard's first row is freed for pulse, sectors and news.
 - **Simulated data is visually labelled** (`SimulatedBadge`) wherever the order book / investor flows render — mirrors the API's `"simulated": true`.
+- **The market map mixes the price colours into `--border`**: proportional to the move, 60% at most, capped at ±3%; flat is grey (`--border`). At 60% `--text-strong` stays above 4.5:1 in both themes, so recompute contrast before raising it.
 - **Sticky offsets use measured heights**: `--sticky-top-h` from `stickyOffsets.ts` positions the rail/toasts; `--term-top-h` is a 109px desktop fallback (56px command bar + 52px strip + rule). The news column contains its own bounded flex scroller.
 
 ### Quality refinement (2026-09-13)
@@ -82,6 +83,7 @@ The visual layer is a **terminal design language** (ADR-001, 2026-09-06), refere
 - **장식보다 밀도**: 본문 14px, 패널 라운드 8px, 워크스페이스 간격 12px, 1px 테두리, 전역 `tabular-nums`. 패널 머리는 줄어들지 않는다(`flex-shrink: 0`) — 높이 제한 패널에서 줄바꿈된 액션이 첫 행 위로 흘러넘치지 않게.
 - **지수는 마켓 스트립에** 산다(카드 아님): 모든 화면에서 보이고, 시장 화면 첫 행이 펄스·섹터·뉴스에 쓰인다.
 - **시뮬레이션 데이터는 시각적으로 표시**(`SimulatedBadge`) — 호가/수급 렌더링마다, API의 `"simulated": true`를 그대로 반영.
+- **시장 지도의 색은 등락색과 `--border`를 섞는다**: 등락폭에 비례해 최대 60%까지 섞고 ±3%에서 멈춘다. 보합은 회색(`--border`)이다. 60%에서 `--text-strong` 글자의 대비는 두 테마 모두 4.5:1을 넘으므로 비율을 올리려면 대비를 다시 계산한다.
 - **고정 영역은 실측 높이를 사용한다**: `stickyOffsets.ts`의 `--sticky-top-h`가 레일·토스트 위치를 정한다. `--term-top-h`는 109px 데스크톱 폴백(커맨드 바 56 + 스트립 52 + 경계선)이다. 뉴스는 높이가 제한된 flex 본문 안에서 스크롤한다.
 
 ### 품질 개선 (2026-09-13)

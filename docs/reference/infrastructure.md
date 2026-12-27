@@ -25,6 +25,7 @@ Production runtime topology: CloudFront (redirect-to-https) fronts an internet-f
 - **ARM64 image + Fargate Graviton**: the build host is aarch64 with no QEMU for amd64 cross-builds; Graviton is also cheaper.
 - **`desired_count=1` + `--workers 1` are deliberate**: the L1 cache and the AI global semaphore are per-process. Scaling out requires a design review first.
 - **ALB reachable only via CloudFront**: SG allows only the CloudFront origin-facing prefix list (a dedicated SG because one prefix list consumes ~55 rule slots), and the listener forwards only when `X-Origin-Verify` matches — direct hits get a fixed 403.
+- **Static cache headers come from the app** (`backend/app/main.py`): `/assets/*` is `immutable` for a year, everything else (index.html, `sw.js`, manifest, icons) is `no-cache`, so a browser never keeps an old index.html that points at chunks a deploy removed.
 - **`LiveTaskCount` (AWS/ECS), not `RunningTaskCount`**: the latter exists only with Container Insights and would leave the alarm in INSUFFICIENT_DATA forever.
 
 ### 4. Code Pointers
@@ -61,6 +62,7 @@ Production runtime topology: CloudFront (redirect-to-https) fronts an internet-f
 - **ARM64 이미지 + Fargate Graviton**: 빌드 호스트가 aarch64이고 amd64 크로스빌드용 QEMU가 없다. Graviton이 더 저렴하기도 하다.
 - **`desired_count=1` + `--workers 1`은 의도된 값**: L1 캐시와 AI 전역 세마포어가 프로세스 단위다. 스케일아웃 전 설계 재검토 필수.
 - **ALB는 CloudFront 경유로만 접근 가능**: SG는 CloudFront origin-facing prefix list 1규칙만 허용(prefix list 하나가 SG 규칙 슬롯 ~55개를 소비해 전용 SG 필수), 리스너는 `X-Origin-Verify` 일치 시에만 forward — 직접 접근은 고정 403.
+- **정적 캐시 헤더는 앱이 붙인다**(`backend/app/main.py`): `/assets/*`는 1년 `immutable`, 나머지(index.html, `sw.js`, 매니페스트, 아이콘)는 `no-cache`다. 배포로 사라진 청크를 가리키는 옛 index.html이 브라우저에 남지 않는다.
 - **`RunningTaskCount` 대신 `LiveTaskCount`(AWS/ECS)**: 전자는 Container Insights 전용이라 없으면 알람이 영구 INSUFFICIENT_DATA에 머문다.
 
 ### 4. 코드 포인터

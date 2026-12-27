@@ -129,7 +129,7 @@ Aggregated RSS feed (Yahoo Finance, Hankyung, MK).
 
 **Response** `200 OK` — envelope; `data` is an array of news items (`title`, `link`, `source`, `published`, …).
 
-**Caching**: key `news:feed`, stored TTL 24 h; pre-warmed every **120 s** open / **600 s** closed.
+**Caching**: key `news:feed`, stored TTL 24 h; pre-warmed every **120 s** open / **600 s** closed. When some feeds fail the rest are served and `sources.rss` reports `degraded`.
 
 ---
 
@@ -183,7 +183,7 @@ Up to eight per-symbol news items.
 
 **Response** `200 OK` — envelope; `data` is an array of news items.
 
-**Caching**: key `news:{symbol}`, TTL **24 h** (`L2_TTL=86400`; not pre-warmed — fetched on first request).
+**Caching**: key `news:{symbol}`, TTL **30 min** (`COMPANY_NEWS_TTL=1800`; not pre-warmed — fetched on first request). A failed feed is a 503 (or the last stored items), never a cached empty list.
 
 #### Get order book (simulated)
 ```
@@ -435,7 +435,7 @@ GET /api/market/news
 
 **응답** `200 OK` — envelope; `data`는 뉴스 항목 배열 (`title`, `link`, `source`, `published`, …).
 
-**캐싱**: 키 `news:feed`, 저장 TTL 24시간; **120초**(장중) / **600초**(휴장) 주기 선제 갱신.
+**캐싱**: 키 `news:feed`, 저장 TTL 24시간; **120초**(장중) / **600초**(휴장) 주기 선제 갱신. 일부 피드가 실패하면 나머지를 제공하고 `sources.rss`를 `degraded`로 표시한다.
 
 ---
 
@@ -489,7 +489,7 @@ GET /api/stocks/{symbol}/news
 
 **응답** `200 OK` — envelope; `data`는 뉴스 항목 배열.
 
-**캐싱**: 키 `news:{symbol}`, TTL **24시간**(`L2_TTL=86400`; 선제 갱신 없음 — 첫 요청 시 조회).
+**캐싱**: 키 `news:{symbol}`, TTL **30분**(`COMPANY_NEWS_TTL=1800`; 선제 갱신 없음 — 첫 요청 시 조회). 피드 조회가 실패하면 빈 목록을 캐시하지 않고 마지막 저장 값 또는 503을 반환한다.
 
 #### 호가 조회 (시뮬레이션)
 ```

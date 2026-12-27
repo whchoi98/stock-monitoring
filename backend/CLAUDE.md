@@ -13,8 +13,10 @@ FastAPI app serving market data, news, and Bedrock AI analysis; also serves the 
 ## 핵심 규칙 / Key Rules
 - **100+100 시세 / Expanded universe**: 시장당 단일 Yahoo quote HTTP 배치를 먼저 사용한다. 누락 종목만 기존 20초 요청 발행 예산 안에서 순차 history 폴백하며 60% 커버리지 하한을 유지한다. yfinance 1.5.2 인증 어댑터를 검증·고정했다. 배치 시총이 있으면 별도 조회하지 않는다. / Batch quotes/caps first, bounded serial fallback, no history concurrency.
 - **기존 심볼 / Legacy symbols**: `config.LEGACY_SYMBOL_ALIASES`의 5개만 `deps.resolve_symbol`에서 키 생성 전에 정규화한다. `detail_view`는 오래된 상세 캐시에도 최신 설정의 회사명·한글명·업종을 적용한다. / Explicit aliases and current catalog metadata over warm caches.
-- **Tiered cache + single-flight**: L1 → L2 → fetch → L2 stale fallback. 키별 락으로 콜드 키 동시 요청도 upstream fetch는 1회만. 락 맵은 in-flight 수에 비례해야 한다(`ai:article:{sha1(url)}`처럼 키 우주가 무한한 경우 존재).
+- **Tiered cache + single-flight**: L1 → L2 → fetch → L2 stale fallback. 키별 락으로 콜드 키 동시 요청도 upstream fetch는 1회만이고 대기자는 실패도 공유한다. stale 값은 `STALE_RETRY_TTL`(30초)만 L1에 둔다. 락 맵은 in-flight 수에 비례해야 한다(`ai:article:{sha1(url)}`처럼 키 우주가 무한한 경우 존재).
 - **가격 오버레이 / Price overlay**: detail 캐시(`FUNDAMENTALS_TTL` 12h)의 price/change/change_pct/volume을 응답 시 `quotes:{market}` 캐시(스케줄러가 장중 45s/휴장 600s마다 재기록, 오버레이는 L1에서만 읽음)로 덮어쓴다 — 느린 펀더멘털 + 실시간 가격. `api/stocks.py`의 `overlay_live_price`. AI 분석(`api/ai.py`)도 오버레이된 detail을 쓴다(화면과 같은 가격으로 분석).
+- **뉴스 실패는 예외다 / A news failure raises**: 빈 리스트는 "기사 없음"만 뜻한다. 전 피드·종목 피드 실패는 `NewsUnavailableError`, 일부 실패는 `Partial`(rss degraded). `news:{symbol}`은 `COMPANY_NEWS_TTL`(30분). / An empty list only means no articles; failures raise or arrive as `Partial`.
+- **장중 판정 / Market hours**: `market_hours.py`가 `exchange_calendars`(XKRX·XNYS)로 휴장일·조기 폐장을 판정한다. 달력은 import 시점에 만든다(이벤트 루프 블로킹 방지). / Calendars are built at import, never on the event loop.
 - **AI 레이트리밋 키**: `CloudFront-Viewer-Address` 헤더 (XFF는 위조 가능 — 사용 금지). 3회/분/IP, `SlidingWindowLimiter`(단조 시계, 프로세스 로컬 — Fargate 태스크별 적용).
 - **AI 라우트는 SSE**: `POST /api/ai/stocks/{symbol}`·`POST /api/ai/articles`는 `text/event-stream`으로 `phase` → `delta`* → `final`을 보내며 `final`은 성공·실패·캐시 히트 어느 경로에서도 항상 나간다. 스트림 시작 전에 JSON으로 끝나는 것은 429(레이트리밋)·422(본문 검증)·404(유니버스 밖 심볼)뿐. Bedrock 호출 프리미티브는 `services/bedrock_ai.stream_invoke`(`converse_stream`) 하나 — IAM에 `bedrock:InvokeModelWithResponseStream`이 필요하다(2026-08-04 라이브 장애). / Both AI routes stream SSE and always end with `final`; only 429/422/404 stay JSON; the sole Bedrock primitive is `stream_invoke` over `converse_stream`.
 - **AI 자유 질의 `{question}`**: 종목 라우트의 선택 본문(`StockQuestionRequest`). `max_length=200`은 원문에 먼저 걸리고, `normalize_question`이 제어문자 제거 → `<`/`>` 전각화 → 공백 접기 → trim, 빈 결과는 422. 캐시 키는 `ai:stock:{sym}` 또는 `ai:stock:{sym}:q:{sha256(정규화 질문)[:16]}`(원문은 키에 넣지 않음), 프롬프트에서는 `<question>` 울타리 안에 격리(`QUESTION_LIMIT` 200으로 재절단·전각화). 레이트리밋·세마포어는 질문 유무와 무관. / Optional question body: normalised, hashed into its own cache key, fenced in the prompt; limits unchanged.
@@ -45,7 +47,7 @@ FastAPI app serving market data, news, and Bedrock AI analysis; also serves the 
 
 ## 명령 / Commands
 ```bash
-cd backend && .venv/bin/pytest -q   # 테스트 (486개, 오프라인)
+cd backend && .venv/bin/pytest -q   # 테스트 (507개, 오프라인)
 make run                             # 로컬 실행 (repo 루트, :8000)
 ```
 

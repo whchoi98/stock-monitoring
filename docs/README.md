@@ -18,12 +18,12 @@ Current implementation and verified deployment baseline: **2026-09-13**.
 
 ## Verified baseline / 검증 기준
 
-- React 19, React Router **7.18.3**, strict TypeScript, Vite 8, Python 3.12 / FastAPI.
-- **1002 automated tests**: 486 backend, 498 frontend, 18 Chromium scenarios. Build, type checks and lint passed; npm audit reported zero findings.
+- React 19, React Router **7.18.8**, strict TypeScript, Vite 8, Python 3.12 / FastAPI.
+- **1039 automated tests** (2026-12-27): 507 backend, 512 frontend, 20 Chromium. Build, type checks and lint passed; npm audit reports 4 moderate findings in the PWA build tools ([details](reference/security.md)).
 - Existing AWS `StockMonitoringStack` in `ap-northeast-2`: task revision 14, one healthy application task. The deployment record captures the observed state and image identity, not a promise about all future runs.
 - Markets, stock charts, article input, AI SSE, mobile layout and direct-ALB blocking were checked in production. Test fixtures and local logs are not application fallbacks.
 
-React Router 7.18.3과 1002개 자동 테스트를 기준으로 현행 문서를 작성했다. 운영 기록은 당시 확인한 상태이며 이후 상태는 운영 API와 AWS에서 다시 확인한다. 브라우저 회귀 테스트의 스냅샷·모의 응답은 실제 시세의 대체 데이터로 배포하지 않는다.
+React Router 7.18.8과 1039개 자동 테스트를 기준으로 현행 문서를 작성했다. 운영 기록은 당시 확인한 상태이며 이후 상태는 운영 API와 AWS에서 다시 확인한다. 브라우저 회귀 테스트의 스냅샷·모의 응답은 실제 시세의 대체 데이터로 배포하지 않는다.
 
 ## Decisions and history / 결정과 설계 이력
 
@@ -31,6 +31,7 @@ React Router 7.18.3과 1002개 자동 테스트를 기준으로 현행 문서를
 - [ADR-002](decisions/ADR-002-pwa-app-shell.md): app-shell-only PWA caching and explicit updates / 앱 셸 캐시·명시적 업데이트.
 - [ADR-003](decisions/ADR-003-market-workbench-and-recoverable-reads.md): market workbench, recoverable reads and mobile access / 시장 탐색·복구 상태·모바일 접근.
 - [ADR-004](decisions/ADR-004-expanded-universe-batch-quotes.md): 100 companies per market, batch quotes and legacy symbols / 시장별 100기업·배치 시세·기존 심볼 호환.
+- [ADR-005](decisions/ADR-005-explicit-article-analysis.md): article analysis starts only on request / 기사 분석은 요청할 때만 시작.
 - [`superpowers/specs/`](superpowers/specs/) and [`superpowers/plans/`](superpowers/plans/) preserve dated requirements and implementation history. For current behavior use the active guides above; older plans can describe decisions subsequently superseded by ADR-003/ADR-004 and the deployment records.
 
 과거 설계·계획의 당시 수치나 선택을 현재 상태로 덮어쓰지 않는다. 현행 동작은 상단 가이드와 코드, 변경 이유는 ADR, 실제 배포 결과는 `deployments/`에서 확인한다.

@@ -96,3 +96,9 @@ Defense in depth across the edge and the app: the ALB is reachable only through 
 - CSV escapes spreadsheet-sensitive text, quotes and newlines while preserving numeric values. / CSV 텍스트 수식·인용·개행을 처리하며 원본 수치를 보존한다.
 - The user explicitly approved React Router 7.18.3 and production deployment. Router 7.18.3, Vitest 4.1.11 and nanoid 3.3.19 are applied; npm audit reports zero findings. / 사용자 승인 후 버전 전환·운영 배포를 마쳤고 보안 경고는 0건이다.
 - All 1,002 automated tests passed on Router 7.18.3 with the 200-company universe. Live checks cover both 100-symbol markets, price consistency, new-company charts, legacy aliases, SSE completion and direct-ALB blocking. / 200기업 확장과 [배포 기록](../deployments/2026-09-13-universe-100.md) 참조.
+
+## 2026-12-27 crawler cost and response headers / 크롤러 비용과 응답 헤더
+
+- `/articles?url=` no longer starts a paid analysis on page load; a direct visit needs a click, and `robots.txt` excludes `/articles` and `/api/` ([ADR-005](../decisions/ADR-005-explicit-article-analysis.md)). / 기사 주소 접속만으로 유료 분석이 시작되지 않으며 `robots.txt`에서 `/articles`와 `/api/`를 제외한다.
+- CloudFront adds the managed `SecurityHeadersPolicy` to every response: HSTS, `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `X-XSS-Protection`. There is no CSP yet. / CloudFront가 모든 응답에 관리형 보안 헤더를 붙인다. CSP는 아직 없다.
+- npm audit: 18 findings reduced to 4 moderate ones, all in the build-time chain of `vite-plugin-pwa` (`workbox-build`, `glob`, `minimatch`). npm offers only a downgrade to 1.1.0, so they stay until upstream updates. / npm audit 18건을 4건(moderate)으로 줄였다. 남은 4건은 모두 `vite-plugin-pwa`의 빌드 도구 의존성이며 npm이 제시하는 해결책이 1.1.0으로 낮추는 것뿐이라 상위 패키지 갱신을 기다린다.
