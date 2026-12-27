@@ -4,6 +4,7 @@ stocks route tests - symbol validation (404), period validation (422), simulatio
 """
 from __future__ import annotations
 
+import time
 from typing import get_args
 
 import pytest
@@ -172,6 +173,24 @@ def test_chart_returns_candles_and_rejects_bad_period(client, state):
     assert state.cache.l1.get(f"chart:{US_SYMBOL}:3m") is not None
 
     assert client.get(f"/api/stocks/{US_SYMBOL}/chart", params={"period": "10y"}).status_code == 422
+
+
+def test_stock_news_failure_is_not_cached_as_an_empty_list(client, services, state):
+    """뉴스 조회 실패는 503 + degraded이고, 복구되면 바로 기사가 나온다 / A failure is a 503, and recovery shows items at once."""
+    services.errors["fetch_company_news"] = RuntimeError("feed down")
+    assert client.get(f"/api/stocks/{KR_SYMBOL}/news").status_code == 503
+    assert state.source_status["rss"] == "degraded"
+
+    del services.errors["fetch_company_news"]
+    assert client.get(f"/api/stocks/{KR_SYMBOL}/news").json()["data"]
+    assert state.source_status["rss"] == "ok"
+
+
+def test_stock_news_uses_its_own_short_ttl(client, state):
+    """종목 뉴스는 선제 갱신이 없으므로 24시간이 아니라 짧은 TTL을 쓴다 / No scheduler refreshes it, so its TTL is short."""
+    client.get(f"/api/stocks/{KR_SYMBOL}/news")
+    expires_at = state.cache.l1.store[f"news:{KR_SYMBOL}"][2]
+    assert expires_at - time.monotonic() <= config.COMPANY_NEWS_TTL == 1800
 
 
 def test_stock_news_returns_company_items(client):

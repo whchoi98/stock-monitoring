@@ -29,6 +29,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
 from app.api import ai, health, market, stocks
 from app.cache.dynamo import DynamoCache
@@ -55,6 +56,8 @@ SPA_METHODS = frozenset({"GET", "HEAD"})
 # 자산 경로는 SPA fallback 대상이 아니다 (없으면 진짜 404) — 워커·CDN 캐시가 HTML을 자산으로 담는 일을 막는다.
 # Asset paths are never SPA-fallback targets (a missing one is a real 404), so no worker or CDN cache can store HTML as an asset.
 ASSET_PREFIXES = ("/assets/", "/icons/")
+# 파일명에 내용 해시가 붙는 vite 산출물 경로 / Where vite writes files whose names carry a content hash
+HASHED_ASSET_PREFIX = "/assets/"
 # 루트 파일의 확장자 — 루트 SPA 라우트(`/`, `/articles`, `/stocks/...`)에는 확장자가 없다 / Root-file suffixes; root SPA routes carry none
 ROOT_FILE_SUFFIXES = (".js", ".css", ".map", ".webmanifest", ".svg", ".png", ".ico", ".txt", ".json", ".xml")
 
@@ -197,6 +200,30 @@ def static_dir() -> Path:
     return Path(override) if override else DEFAULT_STATIC_DIR
 
 
+def _static_cache_headers(path: str) -> dict[str, str]:
+    """
+    정적 응답의 Cache-Control / Cache-Control for a static response.
+
+    `/assets/*`는 파일명에 내용 해시가 있어 영구 캐시가 안전하다. 그 밖(index.html, sw.js, 매니페스트, 아이콘)은 이름이
+    그대로인 채 내용이 바뀌므로 매번 재검증한다(ETag가 같으면 304).
+    `/assets/*` names carry a content hash, so they can be cached for good. Everything else (index.html, sw.js, the
+    manifest, icons) changes under a stable name and is revalidated every time (304 when the ETag matches).
+    """
+    immutable = path.startswith(HASHED_ASSET_PREFIX)
+    return {"Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache"}
+
+
+class _CachedStaticFiles(StaticFiles):
+    """`_static_cache_headers`를 붙이는 StaticFiles (304 포함) / StaticFiles that adds `_static_cache_headers`, 304s included."""
+
+    def file_response(
+        self, full_path: str | os.PathLike[str], stat_result: os.stat_result, scope: Scope, status_code: int = 200,
+    ) -> Response:
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        response.headers.update(_static_cache_headers(scope["path"]))
+        return response
+
+
 def _mount_static(app: FastAPI) -> None:
     """
     frontend 빌드 산출물을 서빙하고 SPA 라우트를 index.html로 되돌린다.
@@ -235,11 +262,11 @@ def _mount_static(app: FastAPI) -> None:
             and not path.startswith(API_PREFIX)
             and not _is_static_asset_path(path)
         ):
-            return FileResponse(index)
+            return FileResponse(index, headers=_static_cache_headers(path))
         return await http_exception_handler(request, exc)
 
     app.add_exception_handler(StarletteHTTPException, spa_fallback)
-    app.mount("/", StaticFiles(directory=str(directory), html=True), name="static")
+    app.mount("/", _CachedStaticFiles(directory=str(directory), html=True), name="static")
 
 
 # ---------------------------------------------------------------------------

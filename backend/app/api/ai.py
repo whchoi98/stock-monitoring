@@ -609,7 +609,7 @@ async def recent_news_titles(state: AppState, symbol: str) -> List[str]:
         items, _as_of = await deps.cached(
             state,
             deps.key_news(symbol),
-            config.L2_TTL,
+            config.COMPANY_NEWS_TTL,
             lambda: stocks.company_news_payload(symbol),
             deps.SOURCE_RSS,
         )

@@ -201,16 +201,23 @@ async def refresh_news(state: AppState) -> None:
 
     `refresh_market`과 동일한 실패 규약: 예외 미전파 + 기존 캐시 유지 + degraded 마킹.
     Same failure contract as `refresh_market`: nothing raised, existing cache kept, source degraded.
+    일부 피드만 실패하면 `deps.Partial`로 온다 - 풀어서 쓰고 degraded만 남긴다 (overview와 같은 처리).
+    When only some feeds failed a `deps.Partial` arrives: it is unwrapped, written and marked degraded, as for the overview.
     """
+    status = STATUS_OK
     try:
         feed = await market_api.news_payload()
+        if isinstance(feed, deps.Partial):
+            status = STATUS_DEGRADED
+            _warn("scheduler_news_partial", **deps.partial_log_fields(deps.KEY_NEWS_FEED, deps.SOURCE_RSS, feed.detail))
+            feed = feed.value
         await state.cache.put(deps.KEY_NEWS_FEED, feed, config.L2_TTL)
     except Exception as exc:
         state.mark_source(deps.SOURCE_RSS, STATUS_DEGRADED)
         _warn("scheduler_news_refresh_failed", error=str(exc))
         return
 
-    state.mark_source(deps.SOURCE_RSS, STATUS_OK)
+    state.mark_source(deps.SOURCE_RSS, status)
 
 
 # ---------------------------------------------------------------------------

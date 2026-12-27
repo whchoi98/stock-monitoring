@@ -418,15 +418,17 @@ def test_parse_rss_does_not_read_local_files_for_xxe(caplog):
 async def test_fetch_news_skips_hostile_feed_and_keeps_others(monkeypatch, caplog):
     """적대적 피드는 skip하고 나머지 소스는 유지 / A hostile feed is skipped while the other sources survive."""
     routes = {url: _resp(_numbered_rss(2, prefix=key)) for key, url in config.NEWS_FEEDS.items()}
-    routes[config.NEWS_FEEDS["yahoo"]] = _resp(BILLION_LAUGHS)
+    routes[config.NEWS_FEEDS["cnbc"]] = _resp(BILLION_LAUGHS)
     _patch_transport(monkeypatch, routes)
 
     with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-        items = await news.fetch_news()
+        items, failed = await news.fetch_news()
 
+    # 거부된 피드는 "기사 0건"이 아니라 실패다 / A rejected feed is a failure, not an empty success
+    assert failed == ["cnbc"]
     assert len(items) == 6
-    # 제목 첫 토큰이 소스 키다 ("yahoo_markets"는 살아남아야 하므로 정확히 비교) / the first title token is the source key
-    assert {i.title.split()[0] for i in items} == {"yahoo_markets", "hankyung", "mk"}
+    # 제목 첫 토큰이 소스 키다 ("mk"와 "mk_stock"을 구분하도록 정확히 비교) / the first title token is the source key
+    assert {i.title.split()[0] for i in items} == {"yahoo_markets", "mk", "mk_stock"}
     assert any(p.get("error_type") == "EntitiesForbidden" for p in _warning_payloads(caplog))
 
 
@@ -439,14 +441,15 @@ async def test_fetch_news_queries_every_configured_feed(monkeypatch):
     routes = {url: _resp(_numbered_rss(2, prefix=key)) for key, url in config.NEWS_FEEDS.items()}
     calls = _patch_transport(monkeypatch, routes)
 
-    items = await news.fetch_news()
+    items, failed = await news.fetch_news()
 
+    assert failed == []
     assert len(config.NEWS_FEEDS) == 4
     assert sorted(c["url"] for c in calls) == sorted(config.NEWS_FEEDS.values())
     assert len(items) == 8
-    # 한국 소스(hankyung/mk)만 ko / Only the Korean sources (hankyung/mk) are ko
+    # 한국 소스(mk/mk_stock)만 ko / Only the Korean sources (mk/mk_stock) are ko
     languages = {i.title.split()[0]: i.language for i in items}
-    assert languages == {"yahoo": "en", "yahoo_markets": "en", "hankyung": "ko", "mk": "ko"}
+    assert languages == {"yahoo_markets": "en", "cnbc": "en", "mk": "ko", "mk_stock": "ko"}
 
 
 async def test_fetch_news_sends_browser_user_agent(monkeypatch):
@@ -461,25 +464,52 @@ async def test_fetch_news_sends_browser_user_agent(monkeypatch):
 
 async def test_fetch_news_caps_items_per_source(monkeypatch):
     """소스당 max_per_source개까지만 반환 / At most max_per_source items come back per source."""
-    routes = {url: _resp(_numbered_rss(12)) for url in config.NEWS_FEEDS.values()}
+    routes = {url: _resp(_numbered_rss(12, prefix=key)) for key, url in config.NEWS_FEEDS.items()}
     _patch_transport(monkeypatch, routes)
 
-    assert len(await news.fetch_news(max_per_source=3)) == 12   # 3 * 4 feeds
-    assert len(await news.fetch_news()) == 40                   # 기본 10 * 4 / default 10 * 4
+    assert len((await news.fetch_news(max_per_source=3)).items) == 12   # 3 * 4 feeds
+    assert len((await news.fetch_news()).items) == 40                   # 기본 10 * 4 / default 10 * 4
+
+
+async def test_fetch_news_drops_an_article_carried_by_two_feeds(monkeypatch):
+    """같은 기사가 두 피드에 실리면 한 번만 낸다 (매경 경제/증권) / An article carried by two feeds appears once."""
+    routes = {url: _resp(_numbered_rss(2, prefix=key)) for key, url in config.NEWS_FEEDS.items()}
+    routes[config.NEWS_FEEDS["mk_stock"]] = _resp(_numbered_rss(2, prefix="mk"))
+    _patch_transport(monkeypatch, routes)
+
+    items, failed = await news.fetch_news()
+
+    assert failed == []
+    assert len(items) == 6
+    assert len({item.id for item in items}) == 6
+
+
+async def test_fetch_news_raises_when_every_feed_fails(monkeypatch):
+    """
+    전 피드 실패는 빈 성공이 아니라 예외다 / Every feed failing is an error, not an empty success.
+
+    빈 리스트를 반환하면 스케줄러가 그것을 캐시해 마지막 정상 피드를 밀어낸다 (2026-08-04 시세 장애와 같은 모양).
+    An empty list would be cached and evict the last good feed, the shape of the 2026-08-04 quotes incident.
+    """
+    _patch_transport(monkeypatch, {url: _resp("", status_code=503) for url in config.NEWS_FEEDS.values()})
+
+    with pytest.raises(news.NewsUnavailableError):
+        await news.fetch_news()
 
 
 async def test_fetch_news_one_feed_fails_others_survive(monkeypatch, caplog):
     """피드 1개가 실패해도 나머지 3개 결과는 반환 + 경고 / One failing feed still returns the other three, with a warning."""
     routes = {url: _resp(_numbered_rss(2, prefix=key)) for key, url in config.NEWS_FEEDS.items()}
-    broken_url = config.NEWS_FEEDS["hankyung"]
+    broken_url = config.NEWS_FEEDS["cnbc"]
     routes[broken_url] = httpx.ConnectTimeout("feed boom")
     _patch_transport(monkeypatch, routes)
 
     with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-        items = await news.fetch_news()
+        items, failed = await news.fetch_news()
 
+    assert failed == ["cnbc"]
     assert len(items) == 6
-    assert all(not i.title.startswith("hankyung") for i in items)
+    assert all(not i.title.startswith("cnbc") for i in items)
     payloads = _warning_payloads(caplog)
     assert any(p.get("url") == broken_url and "feed boom" in p.get("error", "") for p in payloads)
 
@@ -491,8 +521,9 @@ async def test_fetch_news_non_200_feed_is_skipped_with_warning(monkeypatch, capl
     _patch_transport(monkeypatch, routes)
 
     with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-        items = await news.fetch_news()
+        items, failed = await news.fetch_news()
 
+    assert failed == ["mk"]
     assert len(items) == 6
     payloads = _warning_payloads(caplog)
     assert any(p.get("status") == 503 for p in payloads)
@@ -551,13 +582,22 @@ async def test_fetch_company_news_caps_at_eight_items(monkeypatch):
     assert len(await news.fetch_company_news("MSFT")) == 8
 
 
-async def test_fetch_company_news_failure_returns_empty_with_warning(monkeypatch, caplog):
-    """조회 실패는 경고 + 빈 리스트 / A failed fetch warns and returns an empty list."""
+async def test_fetch_company_news_without_items_is_an_empty_success(monkeypatch):
+    """기사가 없는 정상 피드는 빈 리스트다 (실패와 구분) / A healthy feed with no items is an empty list, not a failure."""
+    url = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=TSLA&region=US&lang=en-US"
+    _patch_transport(monkeypatch, {url: _resp(_numbered_rss(0))})
+
+    assert await news.fetch_company_news("TSLA") == []
+
+
+async def test_fetch_company_news_failure_raises_with_warning(monkeypatch, caplog):
+    """조회 실패는 경고 + 예외 (빈 리스트를 캐시하지 않게) / A failed fetch warns and raises, so no empty list is cached."""
     url = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=TSLA&region=US&lang=en-US"
     _patch_transport(monkeypatch, {url: httpx.ConnectError("company boom")})
 
     with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-        assert await news.fetch_company_news("TSLA") == []
+        with pytest.raises(news.NewsUnavailableError):
+            await news.fetch_company_news("TSLA")
 
     payloads = _warning_payloads(caplog)
     assert any(p.get("symbol") == "TSLA" and "company boom" in p.get("error", "") for p in payloads)
@@ -2064,4 +2104,4 @@ async def test_feed_fetches_are_unaffected_by_article_guard(monkeypatch):
 
     # getaddrinfo는 autouse 가드가 여전히 막고 있다 (기사 가드가 피드 경로에 새지 않았다는 증거)
     # getaddrinfo is still blocked by the autouse guard, proving the article guard did not leak here
-    assert len(await news.fetch_news()) == 4
+    assert len((await news.fetch_news()).items) == 4

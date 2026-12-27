@@ -149,6 +149,7 @@ class FakeServices:
     def __init__(self) -> None:
         self.calls: Counter = Counter()
         self.errors: dict[str, Exception] = {}
+        self.failed_feeds: list[str] = []   # 부분 실패로 보고할 뉴스 피드 / feeds reported as failed
 
     def _enter(self, name: str) -> None:
         self.calls[name] += 1
@@ -239,9 +240,9 @@ class FakeServices:
         )
 
     # --- news (비동기 / async) ---
-    async def fetch_news(self) -> list[NewsItem]:
+    async def fetch_news(self) -> news.NewsFetch:
         self._enter("fetch_news")
-        return list(FAKE_NEWS)
+        return news.NewsFetch(list(FAKE_NEWS), list(self.failed_feeds))
 
     async def fetch_company_news(self, symbol: str) -> list[NewsItem]:
         self._enter("fetch_company_news")

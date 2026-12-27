@@ -1,8 +1,9 @@
 import asyncio
+import time
 
 import pytest
 from app.cache.memory import MemoryCache
-from app.cache.tiered import TieredCache
+from app.cache.tiered import STALE_RETRY_TTL, TieredCache
 
 
 class FakeL2:
@@ -64,6 +65,69 @@ async def test_fetch_failure_falls_back_to_stale(cache):
 
     v, as_of, s = await cache.get_or_fetch("k", 60, fetcher)
     assert (v, s) == ("stale-data", "l2-stale")
+
+
+async def test_stale_fallback_is_held_briefly_so_an_outage_is_not_retried_per_request(cache):
+    """장애 중 stale은 L1에 잠깐 머문다 - asOf는 원래 시각 그대로 / Stale is held in L1 briefly, keeping its own asOf."""
+    cache.l2.stale["k"] = ("stale-data", "2026-07-31T00:00:00Z")
+    calls = []
+
+    async def fetcher():
+        calls.append(1)
+        raise RuntimeError("yahoo down")
+
+    first = await cache.get_or_fetch("k", 3600, fetcher)
+    second = await cache.get_or_fetch("k", 3600, fetcher)
+
+    assert first == ("stale-data", "2026-07-31T00:00:00Z", "l2-stale")
+    assert second == ("stale-data", "2026-07-31T00:00:00Z", "l1")
+    assert len(calls) == 1
+    # 원래 TTL(3600초)이 아니라 짧은 재시도 간격만 유지한다 / Held for the retry interval, never the full TTL
+    assert cache.l1.store["k"][2] - time.monotonic() <= STALE_RETRY_TTL
+
+
+async def test_waiters_share_a_failed_fetch_instead_of_retrying_in_turn(cache):
+    """실패한 조회를 기다리던 호출자는 그 실패를 공유한다 / Callers queued behind a failed fetch share that failure."""
+    calls = []
+
+    async def fetcher():
+        calls.append(1)
+        await asyncio.sleep(0.01)
+        raise RuntimeError("yahoo down")
+
+    results = await asyncio.gather(
+        *(cache.get_or_fetch("cold", 60, fetcher) for _ in range(5)), return_exceptions=True
+    )
+
+    assert len(calls) == 1
+    assert [str(result) for result in results] == ["yahoo down"] * 5
+    assert cache._locks == {}
+
+    # 실패가 끝난 뒤에 온 호출은 정상적으로 다시 시도한다 / A caller arriving afterwards retries normally
+    async def recovered():
+        return "fresh"
+
+    assert (await cache.get_or_fetch("cold", 60, recovered))[0] == "fresh"
+
+
+async def test_a_cancelled_leader_does_not_fail_its_waiters(cache):
+    """선점자의 취소는 업스트림 실패가 아니다 - 다음 대기자가 조회한다 / Cancellation is not a failure: the next waiter fetches."""
+    started = asyncio.Event()
+
+    async def hangs():
+        started.set()
+        await asyncio.sleep(30)
+
+    async def fetcher():
+        return "fresh"
+
+    leader = asyncio.create_task(cache.get_or_fetch("k", 60, hangs))
+    await started.wait()
+    waiter = asyncio.create_task(cache.get_or_fetch("k", 60, fetcher))
+    await asyncio.sleep(0)
+    leader.cancel()
+
+    assert (await waiter)[0] == "fresh"
 
 
 async def test_concurrent_same_key_fetches_once(cache):

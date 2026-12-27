@@ -516,11 +516,13 @@ SECTOR_INDICATOR_MAP = {
 }
 
 # 뉴스 RSS 피드 URL (미국/한국 금융 뉴스) / News RSS feed URLs (US/KR financial news)
+# 2026-12 교체: Yahoo rssindex는 404, 한경은 403을 계속 반환했다
+# Replaced in 2026-12: Yahoo's rssindex kept returning 404 and Hankyung 403
 NEWS_FEEDS = {
-    "yahoo": "https://finance.yahoo.com/news/rssindex",
     "yahoo_markets": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=^GSPC&region=US&lang=en-US",
-    "hankyung": "https://www.hankyung.com/feed/economy",
+    "cnbc": "https://www.cnbc.com/id/15839069/device/rss/rss.html",
     "mk": "https://www.mk.co.kr/rss/30100041/",
+    "mk_stock": "https://www.mk.co.kr/rss/50200011/",
 }
 
 # 캐시 TTL (초) / Cache TTL (seconds)
@@ -535,6 +537,8 @@ CHART_TTL = {
 
 FUNDAMENTALS_TTL = 43200     # 12시간 / 12 hours
 AI_TTL = 21600               # 6시간 / 6 hours
+# 종목 뉴스는 스케줄러가 갱신하지 않으므로 TTL이 곧 신선도다 / No scheduler refreshes per-symbol news, so this TTL is its freshness
+COMPANY_NEWS_TTL = 1800      # 30분 / 30 minutes
 L2_TTL = 86400               # 24시간 / 24 hours
 
 # 환경변수 설정 (기본값 포함) / Environment variable settings (with defaults)

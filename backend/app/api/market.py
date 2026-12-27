@@ -199,10 +199,16 @@ async def overview_payload(state: AppState) -> Union[dict, deps.Partial]:
     return payload
 
 
-async def news_payload() -> list:
-    """RSS 뉴스 피드를 dict 리스트로 (서비스가 이미 async) / The RSS news feed as dicts (the service is already async)."""
-    items = await news.fetch_news()
-    return [item.model_dump(mode="json") for item in items]
+async def news_payload() -> Union[list, deps.Partial]:
+    """
+    RSS 뉴스 피드를 dict 리스트로 (서비스가 이미 async) / The RSS news feed as dicts (the service is already async).
+
+    일부 피드가 실패하면 `deps.Partial`로 감싸 `sources.rss`가 degraded로 보고되게 한다.
+    When some feeds failed the list is wrapped in `deps.Partial`, so `sources.rss` reports degraded.
+    """
+    items, failed = await news.fetch_news()
+    payload = [item.model_dump(mode="json") for item in items]
+    return deps.Partial(payload, {"failed_feeds": failed}) if failed else payload
 
 
 # ---------------------------------------------------------------------------

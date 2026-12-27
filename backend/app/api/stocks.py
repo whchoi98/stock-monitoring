@@ -211,7 +211,7 @@ async def get_stock_news(
     data, as_of = await deps.cached(
         state,
         deps.key_news(symbol),
-        config.L2_TTL,
+        config.COMPANY_NEWS_TTL,
         lambda: company_news_payload(symbol),
         deps.SOURCE_RSS,
     )

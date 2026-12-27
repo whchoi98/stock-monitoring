@@ -10,8 +10,9 @@ Ported from the TUI's `services/news.py`, with four differences:
      The EN_KO_TERMS translation and the `[EN]` prefix are dropped (the web shows original titles).
   3. `published`는 원본 pubDate 문자열을 그대로 담는다 (TUI의 16자 절단/날짜 파싱 없음).
      `published` keeps the raw pubDate string (no 16-char truncation, no date parsing).
-  4. 실패 시 한국어 안내 문구 대신 빈 문자열/빈 리스트를 반환한다 (라우트가 사용자 오류로 변환).
-     Failures return "" or [] instead of Korean placeholder text (routes turn that into a user-facing error).
+  4. 실패 시 한국어 안내 문구 대신 본문은 빈 문자열, 피드는 `NewsUnavailableError`다 (라우트가 사용자 오류로 변환).
+     Failures give "" for an article and `NewsUnavailableError` for feeds instead of Korean placeholder text
+     (routes turn that into a user-facing error).
   5. `fetch_article_content`는 클라이언트가 준 URL을 받으므로 SSRF/과대응답 가드를 추가했다 (TUI는 없음).
      `fetch_article_content` takes a client-supplied URL, so SSRF and size guards were added (the TUI has none).
   6. RSS 파싱은 `xml.etree` 대신 `defusedxml`을 쓴다 (엔티티 확장 DoS·XXE 차단).
@@ -30,7 +31,7 @@ import logging
 import re
 import socket
 import zlib
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, NamedTuple, Optional
 from urllib.parse import quote_plus, urljoin, urlparse
 
 import httpx
@@ -49,14 +50,14 @@ USER_AGENT = "Mozilla/5.0 (StockMonitor/1.0)"
 FETCH_TIMEOUT = 10  # seconds
 
 # 한국어 뉴스 소스 키 / Korean news source keys
-KOREAN_SOURCE_KEYS = {"hankyung", "mk"}
+KOREAN_SOURCE_KEYS = {"mk", "mk_stock"}
 
 # NEWS_FEEDS 키 -> 표기용 출처 라벨 / NEWS_FEEDS key -> display source label
 SOURCE_LABELS = {
-    "yahoo": "Yahoo",
     "yahoo_markets": "Yahoo",
-    "hankyung": "한경",
+    "cnbc": "CNBC",
     "mk": "매경",
+    "mk_stock": "매경",
 }
 
 # 한국 종목 접미사 / Korean ticker suffixes
@@ -316,12 +317,20 @@ def parse_rss(xml_text: str, source: str, is_korean: bool) -> list[NewsItem]:
 
     Args:
         xml_text: RSS XML 문서 / the RSS XML document.
-        source: 표기용 출처 라벨 (예: "Yahoo", "한경") / display source label (e.g. "Yahoo", "한경").
+        source: 표기용 출처 라벨 (예: "Yahoo", "매경") / display source label (e.g. "Yahoo", "매경").
         is_korean: 한국어 피드 여부 -> language "ko"/"en" / whether the feed is Korean -> language "ko"/"en".
 
     Returns:
         list[NewsItem] - title이 없는 항목은 건너뛴다. 깨진 XML과 적대적 XML은 경고 후 빈 리스트.
         list[NewsItem]; items without a title are skipped, broken and hostile XML warn and yield [].
+    """
+    return _parse_feed(xml_text, source, is_korean) or []
+
+
+def _parse_feed(xml_text: str, source: str, is_korean: bool) -> Optional[list[NewsItem]]:
+    """
+    `parse_rss`의 본체. 거부된 XML은 None이라 "기사가 없는 정상 피드"([])와 구분된다.
+    The body of `parse_rss`; rejected XML is None, which keeps it distinct from a healthy feed with no items ([]).
     """
     items: list[NewsItem] = []
     language = "ko" if is_korean else "en"
@@ -333,7 +342,7 @@ def parse_rss(xml_text: str, source: str, is_korean: bool) -> list[NewsItem]:
         # DefusedXmlException marks a hostile feed (entity bomb, XXE); ParseError is plain malformed XML
         _warn("news_rss_parse_failed", source=source,
               error_type=type(exc).__name__, error=str(exc))
-        return items
+        return None
 
     for element in root.findall(".//item"):
         title = (element.findtext("title") or "").strip()
@@ -359,6 +368,22 @@ def parse_rss(xml_text: str, source: str, is_korean: bool) -> list[NewsItem]:
 # RSS 조회 / RSS fetching
 # ---------------------------------------------------------------------------
 
+class NewsUnavailableError(RuntimeError):
+    """
+    피드에서 아무것도 얻지 못했다 / Nothing could be read from the feed(s).
+
+    빈 리스트 대신 던진다: 빈 리스트는 정상 결과로 캐시되어 마지막 정상 피드를 밀어낸다.
+    Raised instead of returning []: an empty list would be cached as a success and evict the last good feed.
+    """
+
+
+class NewsFetch(NamedTuple):
+    """수집한 기사와 실패한 피드 키 / The collected items and the keys of the feeds that failed."""
+
+    items: list[NewsItem]
+    failed: list[str]
+
+
 async def _fetch_feed(
     client: httpx.AsyncClient,
     url: str,
@@ -366,9 +391,9 @@ async def _fetch_feed(
     is_korean: bool,
     max_items: int,
     **log_fields: Any,
-) -> list[NewsItem]:
+) -> Optional[list[NewsItem]]:
     """
-    RSS 피드 1개를 조회·파싱 (실패는 경고 + 빈 리스트) / Fetch and parse one RSS feed (failures warn and return []).
+    RSS 피드 1개를 조회·파싱 (실패는 경고 + None) / Fetch and parse one RSS feed (failures warn and return None).
 
     한 피드의 실패가 다른 피드를 막지 않도록 모든 예외를 여기서 흡수한다.
     Every exception is absorbed here so one failing feed never blocks the others.
@@ -377,14 +402,15 @@ async def _fetch_feed(
         response = await client.get(url)
         if response.status_code != 200:
             _warn("news_feed_failed", url=url, status=response.status_code, **log_fields)
-            return []
-        return parse_rss(response.text, source_label, is_korean)[:max_items]
+            return None
+        items = _parse_feed(response.text, source_label, is_korean)
+        return None if items is None else items[:max_items]
     except Exception as exc:
         _warn("news_feed_failed", url=url, error=str(exc), **log_fields)
-        return []
+        return None
 
 
-async def fetch_news(max_per_source: int = 10) -> list[NewsItem]:
+async def fetch_news(max_per_source: int = 10) -> NewsFetch:
     """
     설정된 RSS 피드 전체에서 뉴스 수집 / Collect news from every configured RSS feed.
 
@@ -392,8 +418,13 @@ async def fetch_news(max_per_source: int = 10) -> list[NewsItem]:
         max_per_source: 소스당 최대 건수 / maximum items kept per source.
 
     Returns:
-        list[NewsItem] - NEWS_FEEDS 정의 순서대로 이어붙인 결과. 실패한 소스는 빠진다.
-        list[NewsItem] concatenated in NEWS_FEEDS order; failed sources are simply absent.
+        NewsFetch - 기사는 NEWS_FEEDS 정의 순서대로 이어붙이고 같은 기사(id)는 한 번만 낸다. 실패한 소스는
+        기사에서 빠지고 `failed`에 키가 남는다.
+        NewsFetch - items concatenated in NEWS_FEEDS order with each article (id) once; a failed source is absent
+        from the items and named in `failed`.
+
+    Raises:
+        NewsUnavailableError: 모든 피드가 실패했을 때 / When every feed failed.
     """
     async with _client() as client:
         groups = await asyncio.gather(*[
@@ -407,7 +438,17 @@ async def fetch_news(max_per_source: int = 10) -> list[NewsItem]:
             )
             for source_key, url in config.NEWS_FEEDS.items()
         ])
-    return [item for group in groups for item in group]
+
+    failed = [source_key for source_key, group in zip(config.NEWS_FEEDS, groups) if group is None]
+    if len(failed) == len(groups):
+        raise NewsUnavailableError(f"every news feed failed: {', '.join(failed)}")
+    # 매경 경제/증권처럼 같은 기사를 싣는 피드가 있다. dict는 먼저 나온 순서를 유지한다
+    # Some feeds carry the same article (the two Maekyung sections); a dict keeps first-seen order
+    unique: dict[str, NewsItem] = {}
+    for group in groups:
+        for item in group or []:
+            unique.setdefault(item.id, item)
+    return NewsFetch(list(unique.values()), failed)
 
 
 def _company_feed(symbol: str) -> tuple:
@@ -438,14 +479,20 @@ async def fetch_company_news(symbol: str) -> list[NewsItem]:
         symbol: yfinance 티커 (US `AAPL`, KR `005930.KS`/`247540.KQ`) / yfinance ticker.
 
     Returns:
-        list[NewsItem] - 최대 8건. 조회 실패는 경고 후 빈 리스트.
-        list[NewsItem], at most eight; a failed fetch warns and yields [].
+        list[NewsItem] - 최대 8건. 기사가 없는 정상 피드는 빈 리스트.
+        list[NewsItem], at most eight; a healthy feed with no items yields [].
+
+    Raises:
+        NewsUnavailableError: 피드 조회나 파싱이 실패했을 때 / When the feed could not be fetched or parsed.
     """
     url, source, is_korean = _company_feed(symbol)
     async with _client() as client:
-        return await _fetch_feed(
+        items = await _fetch_feed(
             client, url, source, is_korean, COMPANY_NEWS_MAX_ITEMS, symbol=symbol,
         )
+    if items is None:
+        raise NewsUnavailableError(f"company news feed failed: {symbol}")
+    return items
 
 
 # ---------------------------------------------------------------------------

@@ -389,6 +389,18 @@ async def test_refresh_news_keeps_cache_and_marks_degraded_on_failure(state, ser
     assert state.source_status["rss"] == STATUS_DEGRADED
 
 
+async def test_refresh_news_caches_a_partial_feed_but_marks_rss_degraded(state, services, l2):
+    """일부 피드만 실패하면 기사는 쓰고 rss는 degraded다 / A partial feed is written, yet rss reports degraded."""
+    services.failed_feeds = ["cnbc"]
+
+    await scheduler.refresh_news(state)
+
+    value, _as_of = state.cache.l1.get(deps.KEY_NEWS_FEED)
+    assert value[0]["title"] == "Markets rally on earnings"   # Partial 래퍼가 아닌 값 / the value, not the wrapper
+    assert deps.KEY_NEWS_FEED in l2.store
+    assert state.source_status["rss"] == STATUS_DEGRADED
+
+
 # ---------------------------------------------------------------------------
 # 대기 간격 / Wait intervals
 # ---------------------------------------------------------------------------
@@ -530,6 +542,30 @@ def test_static_serving_returns_index_for_spa_routes(state, static_build):
     assert client.get("/").text == INDEX_HTML
     assert client.get("/stocks/AAPL").text == INDEX_HTML  # SPA 404 fallback
     assert client.get("/app.js").status_code == 200
+
+
+def test_static_cache_headers_keep_html_fresh_and_hashed_assets_immutable(state, static_build):
+    """
+    HTML과 워커는 매번 재검증, 해시 자산은 영구 캐시 / HTML and the worker revalidate; hashed assets are immutable.
+
+    헤더가 없으면 브라우저가 옛 index.html을 임의 기간 재사용하고, 배포 뒤 사라진 해시 청크를 요청해 빈 화면이 된다.
+    Without a header a browser may reuse an old index.html, then request hashed chunks a deploy has removed.
+    """
+    (static_build / "assets").mkdir()
+    (static_build / "assets" / "index-abc123.js").write_text("1", encoding="utf-8")
+    (static_build / "sw.js").write_text("1", encoding="utf-8")
+    client = TestClient(create_app(state))
+
+    for path in ("/", "/stocks/AAPL", "/sw.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache", path
+    asset = client.get("/assets/index-abc123.js")
+    assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
+    # 304에도 같은 정책이 실린다 / A 304 carries the same policy
+    revalidated = client.get("/", headers={"If-None-Match": client.get("/").headers["etag"]})
+    assert revalidated.status_code == 304
+    assert revalidated.headers["cache-control"] == "no-cache"
+    # 없는 자산의 404는 영구 캐시되면 안 된다 / A missing asset's 404 must not be cached forever
+    assert "immutable" not in client.get("/assets/none.js").headers.get("cache-control", "")
 
 
 def test_static_fallback_keeps_real_404_for_asset_and_root_file_paths(state, static_build):

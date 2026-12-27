@@ -8,3 +8,6 @@ pydantic>=2.7
 # 원격 3rd-party RSS 파싱용 - stdlib 파서의 엔티티 확장 DoS 차단
 # For parsing remote third-party RSS: blocks the stdlib parser's entity-expansion DoS
 defusedxml>=0.7
+# 휴장일·조기 폐장 판정용 거래소 달력 (KRX, NYSE)
+# Exchange calendars for holidays and early closes (KRX, NYSE)
+exchange_calendars>=4.13
