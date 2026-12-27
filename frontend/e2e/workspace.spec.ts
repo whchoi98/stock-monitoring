@@ -220,6 +220,19 @@ test('article menu is actionable and sends one request only on submit', async ({
   expect(states.get(page)!.aiRequests).toBe(1)
 })
 
+test('a directly opened article link waits for the reader before spending an AI request', async ({ page }) => {
+  await page.goto('/articles?url=https%3A%2F%2Fexample.com%2Fmarkets%2Ftest&title=Shared&language=en')
+  const start = page.getByRole('button', { name: 'AI 분석 시작' })
+  await expect(start).toBeVisible()
+  expect(states.get(page)!.aiRequests).toBe(0)
+  await start.click()
+  await expect(page.getByRole('heading', { name: '테스트 분석 결과' })).toBeVisible()
+  expect(states.get(page)!.aiRequests).toBe(1)
+  // 새로고침은 요청 표식을 유지한다 (서버 캐시가 답한다) / A refresh keeps the request mark (the server cache answers)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '테스트 분석 결과' })).toBeVisible()
+})
+
 test('pending Korean search distinguishes loading from no matches', async ({ page }) => {
   let release!: () => void
   const ready = new Promise<void>(resolve => { release = resolve })

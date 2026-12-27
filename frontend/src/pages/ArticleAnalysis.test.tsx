@@ -24,6 +24,7 @@ import type {
   ArticleAnalysis as ArticleAnalysisData,
   ArticleAnalysisRequest,
 } from '../api/types.ts'
+import { RUN_ANALYSIS } from '../lib/articleLink.ts'
 import ArticleAnalysis from './ArticleAnalysis.tsx'
 
 vi.mock('../api/aiStream.ts', () => ({ useArticleAIStream: vi.fn() }))
@@ -63,10 +64,13 @@ function analysisData(analysis: string): ArticleAnalysisData {
  *
  * `strict`는 StrictMode 이중 이펙트를 재현한다 — 유료 호출이 두 번 나가지 않는지 확인하는 데 쓴다.
  * `strict` reproduces StrictMode's double effect, used to check the paid call does not fire twice.
+ *
+ * 기본은 앱 안에서 누르고 온 진입이다. `direct`는 주소를 직접 연 진입(라우터 state 없음)을 재현한다.
+ * The default is an arrival by a click inside the app; `direct` reproduces opening the address itself (no router state).
  */
-function renderPage(search: string, { strict = false } = {}) {
+function renderPage(search: string, { strict = false, direct = false } = {}) {
   const tree = (
-    <MemoryRouter initialEntries={[`/articles${search}`]}>
+    <MemoryRouter initialEntries={[{ pathname: '/articles', search, state: direct ? null : RUN_ANALYSIS }]}>
       <Routes>
         <Route path="/articles" element={<ArticleAnalysis />} />
         <Route path="/" element={<p>대시보드 자리</p>} />
@@ -152,6 +156,22 @@ describe('ArticleAnalysis', () => {
       title: ARTICLE_TITLE,
       language: 'en',
     })
+  })
+
+  it('주소를 직접 열면 버튼을 누를 때까지 분석하지 않는다 / opening the address directly runs nothing until the button is pressed', async () => {
+    renderPage(SEARCH, { direct: true })
+    await flushAutoRun()
+
+    expect(screen.getByRole('heading', { level: 1, name: ARTICLE_TITLE })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '원문 보기' }).getAttribute('href')).toBe(ARTICLE_URL)
+    expect(vi.mocked(useArticleAIStream)).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 분석 시작' }))
+    await flushAutoRun()
+
+    expect(analyze).toHaveBeenCalledTimes(1)
+    expect(analyze).toHaveBeenCalledWith({ url: ARTICLE_URL, title: ARTICLE_TITLE, language: 'en' })
+    expect(screen.queryByRole('button', { name: 'AI 분석 시작' })).toBeNull()
   })
 
   it('title이 없으면 url을 제목으로, language가 없으면 ko로 보낸다 / falls back to the url as title and ko as language', async () => {

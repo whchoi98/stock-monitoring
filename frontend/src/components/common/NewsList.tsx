@@ -14,7 +14,7 @@
 import { Link } from 'react-router-dom'
 
 import type { NewsItem } from '../../api/types.ts'
-import { articleHref, isAnalyzable } from '../../lib/articleLink.ts'
+import { articleHref, isAnalyzable, RUN_ANALYSIS } from '../../lib/articleLink.ts'
 import { formatClock } from '../../lib/clock.ts'
 import { formatPublished } from '../../lib/format.ts'
 
@@ -48,7 +48,8 @@ function NewsRow({ item }: { item: NewsItem }) {
   )
 
   return analyzable ? (
-    <Link className="news-item" to={articleHref(item)}>
+    /* 클릭은 분석 요청이다 - 크롤러가 따라가지 않게 nofollow를 붙인다 / The click is the request; nofollow keeps crawlers from following it */
+    <Link className="news-item" to={articleHref(item)} state={RUN_ANALYSIS} rel="nofollow">
       {body}
     </Link>
   ) : (

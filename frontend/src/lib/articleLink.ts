@@ -62,3 +62,18 @@ export function articleHref(item: NewsItem): string {
   })
   return `/articles?${params.toString()}`
 }
+
+/**
+ * 앱 안에서 사용자가 분석을 요청했다는 표식 — 라우터 `state`로 넘긴다 (ADR-005).
+ * Marks a navigation as the user's own request for an analysis; passed as router `state` (ADR-005).
+ *
+ * 주소만으로 분석을 시작하면 링크를 따라다니는 크롤러의 접속도 유료 호출이 된다. `state`는 주소에 실리지 않으므로
+ * 외부에서 바로 연 접속에는 없고, 브라우저 `history.state`에 남아 새로고침에서는 유지된다.
+ * Starting from the address alone would make every crawler visit a paid call. `state` is not part of the address, so
+ * a page opened from outside never carries it, while the browser's `history.state` keeps it across a refresh.
+ */
+export const RUN_ANALYSIS = { runAnalysis: true } as const
+
+export function isAnalysisRequested(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'runAnalysis' in state && state.runAnalysis === true
+}

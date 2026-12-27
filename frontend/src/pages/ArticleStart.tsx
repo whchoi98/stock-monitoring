@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { Language } from '../api/types.ts'
 import { Panel } from '../components/common/Panel.tsx'
 import { isArticleUrl } from '../lib/articleInput.ts'
+import { RUN_ANALYSIS } from '../lib/articleLink.ts'
 
 /** 기사 분석의 정상 진입점. 제출 전에는 AI 요청을 보내지 않는다.
  * A useful entry point for article analysis. No AI request runs before submission.
@@ -25,7 +26,7 @@ export function ArticleStart({ initialUrl = '' }: { initialUrl?: string }) {
       setError('Google 뉴스에서 원문 보기로 이동한 뒤, 발행사의 기사 주소를 붙여 넣어 주세요.')
       return
     }
-    setParams({ url: address, title: title.trim() || address.slice(0, 512), language })
+    setParams({ url: address, title: title.trim() || address.slice(0, 512), language }, { state: RUN_ANALYSIS })
   }
 
   return (

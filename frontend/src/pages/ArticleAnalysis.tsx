@@ -3,11 +3,12 @@
  * The article AI analysis screen at `/articles?url=&title=&language=` (spec 6.2 ③).
  *
  * 뉴스 항목(F4 `NewsFeed`, F6 `StockNews`)을 누르면 여기로 온다. 기사 식별 정보는 **쿼리 파라미터**로
- * 실린다 — 그래야 새로고침과 링크 공유가 동작한다. 진입하면 바로 분석을 시작한다(버튼 없음): 사용자는
- * 이 화면에 오는 것으로 이미 "분석해 달라"고 말했다.
+ * 실린다 — 그래야 새로고침과 링크 공유가 동작한다. 앱 안에서 누르고 온 진입은 바로 분석을 시작하고, 주소를
+ * 직접 연 진입은 시작 버튼을 먼저 보여준다 — 접속만으로 유료 호출이 나가면 크롤러도 비용을 만든다 (ADR-005).
  * A click on a news item (F4's `NewsFeed`, F6's `StockNews`) lands here. The article's identity travels in the
- * **query parameters**, which is what makes a refresh or a shared link work. Entering starts the analysis at
- * once, with no button: arriving here *is* the request.
+ * **query parameters**, which is what makes a refresh or a shared link work. Arriving by a click inside the app starts
+ * the analysis at once; opening the address directly shows a start button first, because a paid call on every visit
+ * lets crawlers run up the bill (ADR-005).
  *
  * **유료 호출을 정확히 한 번만 낸다.** StrictMode(main.tsx)는 이펙트를 두 번 실행하므로 ref로 막고,
  * 파라미터가 바뀌면(같은 라우트에서 다른 기사로 이동) 다시 실행되도록 요청 내용을 키로 쓴다.
@@ -21,9 +22,9 @@
  * The response arrives as SSE: the phase first, tokens accumulating into `streamText`, and a settled `data` at
  * the end — so progress reads as phase wording, then live markdown, then the final text.
  */
-import { useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import Markdown from 'react-markdown'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 
 import { useArticleAIStream } from '../api/aiStream.ts'
@@ -34,6 +35,7 @@ import { Panel } from '../components/common/Panel.tsx'
 import { Spinner } from '../components/common/Spinner.tsx'
 import { aiErrorMessage, aiPhaseLabel } from '../lib/aiMessages.ts'
 import { isArticleUrl } from '../lib/articleInput.ts'
+import { isAnalysisRequested, RUN_ANALYSIS } from '../lib/articleLink.ts'
 import { ArticleStart } from './ArticleStart.tsx'
 
 /** 제목 길이 상한 — 백엔드 `MAX_TITLE_LEN`과 같은 값 / The title cap, the same value as the backend's `MAX_TITLE_LEN` */
@@ -50,7 +52,8 @@ const MAX_TITLE_LEN = 512
  * "기사 분석" link arrives at a bare `/articles`, so this branch is walked often.
  */
 export default function ArticleAnalysis() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
   const url = params.get('url') ?? ''
   const title = params.get('title') ?? ''
 
@@ -75,7 +78,47 @@ export default function ArticleAnalysis() {
    */
   const heading = (title === '' ? url : title).slice(0, MAX_TITLE_LEN)
 
-  return <ArticleAnalysisBody url={url} title={heading} language={language} />
+  if (isAnalysisRequested(location.state)) {
+    return <ArticleAnalysisBody url={url} title={heading} language={language} />
+  }
+
+  /*
+   * 버튼은 같은 주소에 요청 표식만 붙인다 — 실행 경로는 위의 자동 실행 하나로 유지된다.
+   * The button only marks the same address as requested, so the automatic run above stays the single path.
+   */
+  return (
+    <ArticleFrame url={url} title={heading}>
+      <Panel eyebrow="AI RESEARCH" title="기사 분석">
+        <div className="article-ready">
+          <p>AI가 기사 본문을 읽고 핵심 내용과 시장에 미치는 영향을 정리합니다.</p>
+          <button
+            className="ai-button"
+            type="button"
+            onClick={() => setParams(params, { replace: true, state: RUN_ANALYSIS })}
+          >
+            AI 분석 시작
+          </button>
+        </div>
+      </Panel>
+    </ArticleFrame>
+  )
+}
+
+/** 두 진입이 공유하는 틀 — 뒤로 가기 · 제목 · 원문 링크 / The frame both entries share: the back link, the title and the source link */
+function ArticleFrame({ url, title, children }: { url: string; title: string; children: ReactNode }) {
+  return (
+    <div className="article">
+      <Link className="article-back" to="/articles">← 다른 기사 분석하기</Link>
+      <header className="article-head">
+        <h1 className="article-title">{title}</h1>
+        {/* 원문은 외부 사이트다 — 새 탭으로 열고 rel로 레퍼러/opener를 끊는다 / The source is off-site: a new tab, with the referrer and opener cut by rel */}
+        <a className="article-source" href={url} target="_blank" rel="noreferrer">
+          원문 보기
+        </a>
+      </header>
+      {children}
+    </div>
+  )
 }
 
 interface ArticleAnalysisBodyProps {
@@ -86,9 +129,9 @@ interface ArticleAnalysisBodyProps {
 
 function ArticleAnalysisBody({ url, title, language }: ArticleAnalysisBodyProps) {
   /*
-   * `isLoading`은 쓰지 않는다 — 이 화면에는 실행 버튼이 없고(진입이 곧 요청), 아래 `pending`이 "결과도
+   * `isLoading`은 쓰지 않는다 — 이 본문은 분석을 요청한 진입에서만 렌더되고, 아래 `pending`이 "결과도
    * 오류도 텍스트도 없는 상태"로 진행 중을 판정하므로 실행 전 첫 렌더까지 함께 덮인다.
-   * `isLoading` is unused: this screen has no run button (arriving is the request) and `pending` below decides
+   * `isLoading` is unused: this body renders only once an analysis was requested, and `pending` below decides
    * progress from "no result, no error, no text", which covers the first render before the run as well.
    */
   const { phase, streamText, data, asOf, error, analyze } = useArticleAIStream()
@@ -150,16 +193,7 @@ function ArticleAnalysisBody({ url, title, language }: ArticleAnalysisBodyProps)
   const pending = data === undefined && error === null && body === ''
 
   return (
-    <div className="article">
-      <Link className="article-back" to="/articles">← 다른 기사 분석하기</Link>
-      <header className="article-head">
-        <h1 className="article-title">{title}</h1>
-        {/* 원문은 외부 사이트다 — 새 탭으로 열고 rel로 레퍼러/opener를 끊는다 / The source is off-site: a new tab, with the referrer and opener cut by rel */}
-        <a className="article-source" href={url} target="_blank" rel="noreferrer">
-          원문 보기
-        </a>
-      </header>
-
+    <ArticleFrame url={url} title={title}>
       <Panel eyebrow="AI RESEARCH" title="기사 분석" action={<AsOfBadge asOf={asOf} />}>
         {pending ? (
           /*
@@ -196,6 +230,6 @@ function ArticleAnalysisBody({ url, title, language }: ArticleAnalysisBodyProps)
           </div>
         )}
       </Panel>
-    </div>
+    </ArticleFrame>
   )
 }

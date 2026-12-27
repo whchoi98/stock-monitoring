@@ -1,0 +1,5 @@
+# /articles?url=... 는 기사마다 주소가 다른 AI 분석 화면이다 - 크롤링 대상이 아니다 (ADR-005)
+# /articles?url=... is an AI analysis screen with one address per article, so it is not for crawling (ADR-005)
+User-agent: *
+Disallow: /api/
+Disallow: /articles

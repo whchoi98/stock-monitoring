@@ -56,6 +56,7 @@ describe('NewsList', () => {
     const { row } = renderList([DIRECT, WRAPPED])
     expect(row(DIRECT.title).getAttribute('href')?.startsWith('/articles?')).toBe(true)
     expect(row(DIRECT.title).getAttribute('target')).toBeNull()
+    expect(row(DIRECT.title).getAttribute('rel')).toBe('nofollow')
     expect(row(WRAPPED.title).getAttribute('href')).toBe(WRAPPED.link)
     expect(row(WRAPPED.title).getAttribute('target')).toBe('_blank')
     expect(row(WRAPPED.title).getAttribute('rel')).toBe('noreferrer')
