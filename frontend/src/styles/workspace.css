@@ -496,6 +496,57 @@
 .article-back { align-self: flex-start; padding: 12px 0 6px; color: var(--text-dim); font-size: 12px; }
 .article-back:hover { color: var(--accent); }
 
+/* ── 시장 지도 / Market map ── */
+.map { position: relative; height: 360px; overflow: hidden; }
+.map-sector {
+  position: absolute;
+  height: 18px;
+  padding: 0 4px;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 색은 등락색을 `--heat`만큼 섞는다. 글자는 항상 본문 강조색이다 / Price colour mixed in by `--heat`; text always wears the strong ink */
+.map-tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--panel);
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-strong);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+.map-tile.up { background: color-mix(in srgb, var(--up) var(--heat), var(--border)); }
+.map-tile.down { background: color-mix(in srgb, var(--down) var(--heat), var(--border)); }
+.map-tile:hover { z-index: 1; border-color: var(--text-strong); color: var(--text-strong); text-decoration: none; }
+.map-tile[data-size='large'] { font-size: 14px; }
+.map-name { max-width: 100%; padding: 0 3px; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.map-pct { font-family: var(--font-mono); font-size: 0.92em; }
+.map-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 20px; margin-top: 8px; font-size: 12px; }
+.map-readout { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; color: var(--text-dim); }
+.map-readout strong { color: var(--text-strong); }
+.map-scale { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--text-dim); font-family: var(--font-mono); font-size: 11px; }
+.map-scale-bar {
+  width: 96px;
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--down) 60%, var(--border)),
+    var(--border),
+    color-mix(in srgb, var(--up) 60%, var(--border))
+  );
+}
+
 @media (max-width: 1199px) {
   .market-side {
     display: grid;

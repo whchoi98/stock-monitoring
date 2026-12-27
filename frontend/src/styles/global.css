@@ -798,6 +798,7 @@ button {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 330px;
   grid-template-areas:
     'pulse sectors side'
+    'map map side'
     'quotes quotes side';
   row-gap: var(--ws-gap);
 }
@@ -813,6 +814,11 @@ button {
 }
 
 .area-macro {
+  min-width: 0;
+}
+
+.area-map {
+  grid-area: map;
   min-width: 0;
 }
 
@@ -858,6 +864,7 @@ button {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       'pulse sectors'
+      'map map'
       'quotes quotes'
       'side side';
   }
@@ -878,6 +885,7 @@ button {
     grid-template-areas:
       'pulse'
       'quotes'
+      'map'
       'sectors'
       'side';
   }

@@ -12,6 +12,7 @@ import { useOnline } from '../lib/online.ts'
 import { useWatchlist } from '../lib/watchlistStore.ts'
 import { ScopeTabs } from '../components/common/ScopeTabs.tsx'
 import { MacroPanel } from '../components/market/MacroPanel.tsx'
+import { MarketMap } from '../components/market/MarketMap.tsx'
 import { MarketPulse } from '../components/market/MarketPulse.tsx'
 import { NewsFeed } from '../components/market/NewsFeed.tsx'
 import { SectorBars } from '../components/market/SectorBars.tsx'
@@ -78,6 +79,7 @@ export default function Dashboard() {
       <div className="ws ws-market">
         <div className="area-pulse"><MarketPulse market={market} /></div>
         <div className="area-sectors"><SectorBars market={market} /></div>
+        <div className="area-map"><MarketMap market={market} /></div>
         <section className="area-quotes" aria-label="시세 모니터"><StockTable scope={scope} /></section>
         <aside className="market-side" aria-label="시장 뉴스와 경제 지표">
           <div className="area-news"><NewsFeed /></div>

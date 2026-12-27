@@ -220,6 +220,29 @@ test('article menu is actionable and sends one request only on submit', async ({
   expect(states.get(page)!.aiRequests).toBe(1)
 })
 
+test('market map sizes tiles by cap, reads out on hover and opens a stock', async ({ page }, testInfo) => {
+  await page.goto('/?market=kr')
+  const map = page.getByRole('region', { name: '시장 지도 · 한국', exact: true })
+  const tiles = map.locator('.map-tile')
+  await expect(tiles).toHaveCount(100)
+  // 배치가 실제 폭으로 다시 계산되어 지도를 넘지 않는다 / The layout is redone for the real width and stays inside the map
+  const { largestShare, outside } = await map.locator('.map').evaluate(node => {
+    const box = node.getBoundingClientRect()
+    const rects = [...node.querySelectorAll('.map-tile')].map(tile => tile.getBoundingClientRect())
+    return {
+      largestShare: (rects[0].width * rects[0].height) / (box.width * box.height),
+      outside: rects.filter(rect => rect.right > box.right + 1 || rect.bottom > box.bottom + 1).length,
+    }
+  })
+  expect(largestShare).toBeGreaterThan(0.2)
+  expect(outside).toBe(0)
+  await tiles.first().hover()
+  await expect(map.locator('.map-readout')).toContainText('삼성전자')
+  await map.screenshot({ path: testInfo.outputPath('market-map-kr.png') })
+  await tiles.first().click()
+  await expect(page).toHaveURL(/\/stocks\/005930\.KS$/)
+})
+
 test('a directly opened article link waits for the reader before spending an AI request', async ({ page }) => {
   await page.goto('/articles?url=https%3A%2F%2Fexample.com%2Fmarkets%2Ftest&title=Shared&language=en')
   const start = page.getByRole('button', { name: 'AI 분석 시작' })
