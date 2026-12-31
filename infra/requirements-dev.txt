@@ -1,0 +1,3 @@
+-r requirements.txt
+# 템플릿 단언 테스트 / Template assertion tests
+pytest>=8

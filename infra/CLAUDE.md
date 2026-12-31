@@ -2,7 +2,7 @@
 
 ## 역할 / Role
 단일 스택 `StockMonitoringStack` (ap-northeast-2): CloudFront → ALB(:80) → ECS Fargate(private subnet)
-→ DynamoDB 캐시(`stock-monitoring-cache`) + Bedrock. 프로덕션: https://stock-monitoring.whchoi.net
+→ DynamoDB 캐시(`stock-monitoring-cache`) + Bedrock. `/assets/*`는 S3 (ADR-007). 프로덕션: https://stock-monitoring.whchoi.net
 
 ## 절대 제약 / Hard Constraint (user directive)
 - **VPC/서브넷/NATGW/IGW를 절대 생성하지 않는다** — 기존 `cc-on-bedrock-vpc`(`vpc-0dfa5610180dfa628`)를
@@ -16,8 +16,15 @@
 - `CloudFront-Viewer-Address` 헤더를 origin request policy에 명시적으로 화이트리스트 — 백엔드 AI
   레이트리밋 키 (`backend/app/api/ai.py`의 VIEWER_ADDRESS_HEADER와 쌍).
 
+## 정적 파일 / Static assets (ADR-007)
+- `/assets/*`의 오리진은 S3이고 컨테이너는 대체 오리진이다. 순서가 핵심이다: `AssetUpload`가 끝난 뒤 ECS가 태스크를 교체하고
+  이전 파일은 지우지 않는다(`prune=False`). 둘 중 하나라도 바꾸면 배포 중 빈 화면이 다시 생긴다.
+  / Order matters: the upload finishes before ECS replaces tasks, and earlier files stay.
+- 올리는 파일은 synth 때 Dockerfile의 `web` 스테이지에서 꺼낸다. `cdk diff`도 Docker가 필요하다. / Synth runs a Docker build.
+
 ## 명령 / Commands
 ```bash
+cd infra && .venv/bin/python -m pytest -q tests             # 템플릿 단언 15개 (Docker·AWS 불필요)
 cd infra && .venv/bin/cdk deploy --require-approval never   # 배포 (~4분)
 cd infra && .venv/bin/cdk diff                              # 변경 확인
 bash scripts/smoke.sh https://stock-monitoring.whchoi.net \

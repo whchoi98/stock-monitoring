@@ -8,7 +8,7 @@ stock-monitoring의 계층별 구현 레퍼런스 문서. 모든 문서는 영�
 <!-- AUTO-MANAGED:references -->
 | Layer | Doc | Scope / 범위 |
 |---|---|---|
-| Infrastructure | [infrastructure.md](infrastructure.md) | CloudFront → ALB → Fargate(ARM64) 런타임 토폴로지, Dockerfile, CloudWatch 알람, 스모크 테스트 |
+| Infrastructure | [infrastructure.md](infrastructure.md) | CloudFront → ALB → Fargate(ARM64) 런타임 토폴로지, S3 정적 파일(ADR-007), Dockerfile, CloudWatch 알람, 스모크 테스트 |
 | Data | [data.md](data.md) | L1(메모리) + L2(DynamoDB) 계층 캐시, single-flight 락, TTL 표, 가격 오버레이, 스케줄러 선제 갱신 |
 | Stock universe | [stock-universe.md](stock-universe.md) | 미국 100·한국 100기업, 선정 기준, 거래소·기업명 출처, 기존 심볼 별칭 |
 | API | [api.md](api.md) | FastAPI 라우트 전체, envelope 규약, AI 라우트의 SSE 구조(phase/delta/final·하트비트·선점자/팔로워), 심볼 유니버스 검증, 고정 오류 문구, SPA 서빙 |

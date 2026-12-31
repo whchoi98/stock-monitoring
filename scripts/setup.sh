@@ -49,7 +49,7 @@ if [ ! -d infra/.venv ]; then
   "$PYTHON" -m venv infra/.venv
 fi
 infra/.venv/bin/pip install --quiet --upgrade pip
-infra/.venv/bin/pip install -r infra/requirements.txt
+infra/.venv/bin/pip install -r infra/requirements-dev.txt
 
 # --- 환경변수 / Environment -----------------------------------------------------
 # 모든 변수는 선택 — 코드 기본값으로 로컬 실행 가능 / All optional — code defaults work locally.

@@ -25,7 +25,7 @@ Real-time stock monitoring dashboard on Yahoo Finance data — quotes, charts, f
 - UI: 터미널 디자인 언어 (ADR-001) — 패널 그리드 워크스페이스, 마켓 스트립, 워치리스트 레일, 앰버 액센트, JetBrains Mono 숫자 / Terminal design language: panel-grid workspace, market strip, watchlist rail, amber accent, mono numerals
 
 ### Infrastructure (`infra/`)
-- AWS CDK v2 (Python), 단일 스택: CloudFront → ALB(CloudFront prefix-list SG) → ECS Fargate(ARM64) + DynamoDB(TTL 캐시)
+- AWS CDK v2 (Python), 단일 스택: CloudFront → ALB(CloudFront prefix-list SG) → ECS Fargate(ARM64) + DynamoDB(TTL 캐시), `/assets/*`는 S3 (ADR-007)
 - 기존 `cc-on-bedrock-vpc` 재활용 (lookup만 — 네트워크 리소스 생성 금지 / never create network resources)
 
 ## Project Structure
@@ -48,14 +48,15 @@ frontend/             - React 19 + TS + Vite 8
   e2e/                - Playwright browser regressions (production build, offline API snapshots)
   src/styles/         - tokens.css(디자인 토큰 — 색상 하드코딩 금지), global.css, workspace.css, menus.css(탐색 메뉴 — global.css 뒤에 불러온다)
 infra/                - CDK v2 Python (venv: infra/.venv, cdk.json app = .venv/bin/python3 app.py)
-  stacks/stock_monitoring_stack.py - 단일 스택 전체 (캐시/시크릿/ECS/ALB/CloudFront/알람)
+  stacks/stock_monitoring_stack.py - 단일 스택 전체 (캐시/시크릿/S3 정적 파일/ECS/ALB/CloudFront/알람)
+  tests/              - 템플릿 단언 (Docker·AWS 불필요)
 docs/reference/       - 계층별 구현 레퍼런스 (아래 Implementation References)
 docs/superpowers/     - 승인된 설계 스펙 + backend/frontend/infra 구현 계획
-docs/decisions/       - ADR (ADR-001 터미널 디자인 언어, ADR-002 PWA 앱 셸 서비스 워커, ADR-005 기사 분석 명시적 실행, ADR-006 탐색 메뉴 등)
+docs/decisions/       - ADR (ADR-001 터미널 디자인 언어, ADR-002 PWA 앱 셸 서비스 워커, ADR-005 기사 분석 명시적 실행, ADR-006 탐색 메뉴, ADR-007 S3 정적 파일 등)
 docs/runbooks/        - 운영 런북 (quotes-cache-poisoning)
-scripts/smoke.sh      - 배포 후 스모크 (CloudFront 경유 4종 + ALB 직접 차단 확인)
+scripts/smoke.sh      - 배포 후 스모크 (CloudFront 경유 4종 + ALB 직접 차단 + 정적 파일의 S3 제공 확인)
 scripts/setup.sh      - 신규 개발자 원커맨드 셋업 (venv/npm ci/훅 설치 → make test)
-.github/workflows/ci.yml - CI: 백엔드 pytest + 프론트 tsc·oxlint·vitest (Dockerfile은 tsc 생략 — 타입 검사는 CI 책임)
+.github/workflows/ci.yml - CI: 백엔드 pytest + 프론트 tsc·oxlint·vitest + 인프라 템플릿 (Dockerfile은 tsc 생략 — 타입 검사는 CI 책임)
 Dockerfile            - 멀티스테이지 (node:20-slim 프론트 빌드 → python:3.12-slim + static)
 Makefile              - build(프론트→backend/static) / run(:8000) / test(백엔드+프론트)
 ```
@@ -67,7 +68,8 @@ Makefile              - build(프론트→backend/static) / run(:8000) / test(�
 cd backend && .venv/bin/pytest -q          # 백엔드 (549)
 cd frontend && npx vitest run              # 프론트 (625)
 make test                                  # 전체 (두 스위트 모두 실행 후 종합 판정)
-# CI: .github/workflows/ci.yml — push/PR마다 위 두 스위트 + tsc -b + oxlint
+cd infra && .venv/bin/python -m pytest -q tests   # 인프라 템플릿 (15)
+# CI: .github/workflows/ci.yml — push/PR마다 위 스위트 + tsc -b + oxlint
 
 # 로컬 실행 / Local run
 make run                                   # 통합 빌드+실행 → http://localhost:8000
@@ -109,6 +111,8 @@ bash scripts/smoke.sh https://stock-monitoring.whchoi.net stock-monitoring-alb-1
   / Opening an address never spends an AI call: article analysis starts only on a navigation carrying the `RUN_ANALYSIS` router state.
 - **탐색 메뉴의 데이터는 화면이 요청할 때만 조회한다 (ADR-006)**: `metrics:{market}`·`global`·`calendar:economic`은 스케줄러에 넣지 않고 `Quote`에 느린 필드를 더하지 않는다. 데이터 출처가 주지 않는 값은 화면에 밝힌다.
   / Exploration data is fetched on demand under its own keys, never pre-warmed and never added to `Quote`; what the source omits is stated on screen.
+- **정적 파일은 S3에 먼저 올리고 지우지 않는다 (ADR-007)**: 업로드가 태스크 교체보다 먼저 끝나야 하고 `prune=False`를 유지한다. 컨테이너는 대체 오리진이라 업로드 실패를 가리므로 스모크 검사 6을 건너뛰지 않는다.
+  / Assets go to S3 before tasks are replaced and are never pruned; the container fallback hides upload failures, so smoke check 6 matters.
 - 시뮬레이션 데이터(호가/수급)는 응답에 반드시 `"simulated": true`.
 
 ---

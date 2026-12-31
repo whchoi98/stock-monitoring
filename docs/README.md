@@ -34,6 +34,7 @@ React Router 7.18.8과 1209개 자동 테스트를 기준으로 현행 문서를
 - [ADR-004](decisions/ADR-004-expanded-universe-batch-quotes.md): 100 companies per market, batch quotes and legacy symbols / 시장별 100기업·배치 시세·기존 심볼 호환.
 - [ADR-005](decisions/ADR-005-explicit-article-analysis.md): article analysis starts only on request / 기사 분석은 요청할 때만 시작.
 - [ADR-006](decisions/ADR-006-exploration-menus.md): screener, comparison, global, calendar and portfolio on on-demand data / 필요할 때만 조회하는 탐색 메뉴 다섯 개.
+- [ADR-007](decisions/ADR-007-static-assets-on-s3.md): static assets on S3, uploaded before tasks are replaced / 태스크 교체 전에 S3로 올리는 정적 파일.
 - [`superpowers/specs/`](superpowers/specs/) and [`superpowers/plans/`](superpowers/plans/) preserve dated requirements and implementation history. For current behavior use the active guides above; older plans can describe decisions subsequently superseded by ADR-003/ADR-004 and the deployment records.
 
 과거 설계·계획의 당시 수치나 선택을 현재 상태로 덮어쓰지 않는다. 현행 동작은 상단 가이드와 코드, 변경 이유는 ADR, 실제 배포 결과는 `deployments/`에서 확인한다.

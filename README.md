@@ -54,11 +54,12 @@ flowchart TD
     ECS -->|"quotes / charts / fundamentals"| YF[("Yahoo Finance<br/>(yfinance)")]
     ECS -->|"RSS + article fetch<br/>(SSRF-guarded)"| NEWS[("US/KR financial news feeds")]
     ECS <-->|"AI analysis"| BR[("Amazon Bedrock<br/>global.anthropic.claude-sonnet-5-6")]
+    CF -->|"/assets/* (OAC)"| S3[("S3<br/>static assets")]
     SM[("Secrets Manager<br/>stock-monitoring/origin-verify")] -.->|"custom origin header"| CF
     SM -.->|"listener match rule"| ALB
 ```
 
-- **Production**: https://stock-monitoring.whchoi.net — a single CloudFront distribution serves both the SPA and `/api/*` (default behavior `CACHING_DISABLED`; `/assets/*` long-cached thanks to immutable Vite hashes).
+- **Production**: https://stock-monitoring.whchoi.net — a single CloudFront distribution serves both the SPA and `/api/*` (default behavior `CACHING_DISABLED`; `/assets/*` long-cached thanks to immutable Vite hashes and read from S3, so both versions find their files while a deployment replaces tasks — ADR-007).
 - The ALB accepts inbound traffic only from the CloudFront origin-facing managed prefix list; as a second layer of defense, the listener forwards only when the `X-Origin-Verify` header matches — direct ALB access gets a fixed 403.
 - A single Fargate task with `--workers 1` is deliberate: the in-memory L1 cache and the AI global semaphore are per-process, so scaling out requires a design review first.
 - The scheduler pre-refreshes hot cache keys on a market-hours-aware cadence, and DynamoDB (TTL) acts as the L2 cache that survives task restarts.
@@ -113,7 +114,7 @@ cd frontend && npm run dev
 # Deploy to AWS (CloudFront + ALB + ECS Fargate + DynamoDB, ~4 minutes)
 cd infra && .venv/bin/cdk deploy --require-approval never
 
-# Post-deploy smoke test (CloudFront paths + direct-ALB block check)
+# Post-deploy smoke test (CloudFront paths + direct-ALB block check + assets from S3)
 bash scripts/smoke.sh https://stock-monitoring.whchoi.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
@@ -148,7 +149,8 @@ stock-monitoring/
     e2e/                 # 35 Chromium scenarios; snapshot API fixtures, no Yahoo/AWS calls
     public/icons/        # PWA icons (192 / 512 / maskable / apple-touch), generated from the brand mark
   infra/                 # AWS CDK v2 (Python), single stack
-    stacks/              # CloudFront -> ALB -> ECS Fargate + DynamoDB
+    stacks/              # CloudFront -> S3 (assets) / ALB -> ECS Fargate + DynamoDB
+    tests/               # template assertions, no Docker or AWS (15)
   scripts/               # setup.sh one-command setup, install-hooks.sh, smoke.sh post-deploy check
   docs/                  # architecture.md, api-reference.md, reference/ (per-layer), decisions/ (ADR-001 terminal UI, ADR-002 PWA, ADR-003 workbench), deployments/, runbooks/, superpowers/ (specs + plans)
   tests/                 # Harness shell tests (hooks, project structure)
@@ -257,11 +259,12 @@ flowchart TD
     ECS -->|"시세 / 차트 / 재무지표"| YF[("Yahoo Finance<br/>(yfinance)")]
     ECS -->|"RSS + 기사 본문 조회<br/>(SSRF 가드)"| NEWS[("미국/한국 금융 뉴스 피드")]
     ECS <-->|"AI 분석"| BR[("Amazon Bedrock<br/>global.anthropic.claude-sonnet-5-6")]
+    CF -->|"/assets/* (OAC)"| S3[("S3<br/>정적 파일")]
     SM[("Secrets Manager<br/>stock-monitoring/origin-verify")] -.->|"커스텀 오리진 헤더"| CF
     SM -.->|"리스너 매칭 규칙"| ALB
 ```
 
-- **프로덕션**: https://stock-monitoring.whchoi.net — 단일 CloudFront 배포가 SPA와 `/api/*`를 함께 서빙합니다 (기본 동작 `CACHING_DISABLED`, `/assets/*`는 Vite 불변 해시 덕분에 장기 캐시).
+- **프로덕션**: https://stock-monitoring.whchoi.net — 단일 CloudFront 배포가 SPA와 `/api/*`를 함께 서빙합니다 (기본 동작 `CACHING_DISABLED`, `/assets/*`는 Vite 불변 해시 덕분에 장기 캐시하며 S3에서 읽으므로 배포로 태스크가 교체되는 동안에도 두 버전 모두 파일을 찾습니다 — ADR-007).
 - ALB는 CloudFront origin-facing 관리형 prefix list의 인바운드만 허용하며, 2차 방어로 리스너가 `X-Origin-Verify` 헤더 일치 시에만 forward합니다 — ALB 직접 접근은 고정 403.
 - Fargate 태스크 1개 + `--workers 1`은 의도된 값입니다: 인메모리 L1 캐시와 AI 전역 세마포어가 프로세스 단위이므로 스케일아웃 전 설계 재검토가 필요합니다.
 - 스케줄러가 장 운영 시간을 인지하는 주기로 핫 캐시 키를 선제 갱신하며, DynamoDB(TTL)가 태스크 재시작에도 유지되는 L2 캐시 역할을 합니다.
@@ -316,7 +319,7 @@ cd frontend && npm run dev
 # Deploy to AWS (CloudFront + ALB + ECS Fargate + DynamoDB, ~4 minutes)
 cd infra && .venv/bin/cdk deploy --require-approval never
 
-# Post-deploy smoke test (CloudFront paths + direct-ALB block check)
+# Post-deploy smoke test (CloudFront paths + direct-ALB block check + assets from S3)
 bash scripts/smoke.sh https://stock-monitoring.whchoi.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
@@ -351,7 +354,8 @@ stock-monitoring/
     e2e/                 # 35 Chromium scenarios; snapshot API fixtures, no Yahoo/AWS calls
     public/icons/        # PWA 아이콘 (192 / 512 / maskable / apple-touch), 브랜드 마크로 생성
   infra/                 # AWS CDK v2 (Python), 단일 스택
-    stacks/              # CloudFront -> ALB -> ECS Fargate + DynamoDB
+    stacks/              # CloudFront -> S3 (assets) / ALB -> ECS Fargate + DynamoDB
+    tests/               # template assertions, no Docker or AWS (15)
   scripts/               # setup.sh 원커맨드 셋업, install-hooks.sh, smoke.sh 배포 후 점검
   docs/                  # architecture.md, api-reference.md, reference/(계층별), decisions/(ADR-001 터미널 UI, ADR-002 PWA, ADR-003 workbench), deployments/, runbooks/, superpowers/(스펙+계획)
   tests/                 # 하네스 셸 테스트 (훅, 프로젝트 구조)

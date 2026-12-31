@@ -104,7 +104,7 @@ bash scripts/smoke.sh \
   stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
-The smoke script asserts five things: (1) `/api/health` answers, (2) `/api/market/overview` returns a valid envelope, (3) `/api/market/quotes?market=us` and `market=kr` each return **100 unique, valid quotes** (the 2026-08-04 blank-table incident answered 200 with `[]`), (4) the SPA fallback serves deep links (`/stocks/005930.KS` → 200), and (5) **direct ALB access is blocked** (403 or timeout — both are a pass). For a reviewed deployment, run `cdk synth --quiet`, inspect the template and staged image inputs, then deploy that exact assembly with `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`. The [2026-09-13 deployment record](deployments/2026-09-13-universe-100.md) records this verified procedure, task revision 14 and live checks. Before deploying, retain the prior task/image identifiers; the record is not a tested general rollback runbook.
+The smoke script asserts six things: (1) `/api/health` answers, (2) `/api/market/overview` returns a valid envelope, (3) `/api/market/quotes?market=us` and `market=kr` each return **100 unique, valid quotes** (the 2026-08-04 blank-table incident answered 200 with `[]`), (4) the SPA fallback serves deep links (`/stocks/005930.KS` → 200), (5) **direct ALB access is blocked** (403 or timeout — both are a pass), and (6) the static assets come from S3 rather than the fallback container (ADR-007). For a reviewed deployment, run `cdk synth --quiet`, inspect the template and staged image inputs, then deploy that exact assembly with `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`. The [2026-09-13 deployment record](deployments/2026-09-13-universe-100.md) records this verified procedure, task revision 14 and live checks. Before deploying, retain the prior task/image identifiers; the record is not a tested general rollback runbook.
 
 ## Project Overview
 
@@ -255,7 +255,7 @@ bash scripts/smoke.sh \
   stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
-스모크 스크립트는 5가지를 검증한다: (1) `/api/health` 응답, (2) `/api/market/overview`의 유효한 envelope, (3) `/api/market/quotes?market=us`와 `market=kr`의 **고유·정상 시세 100개씩**(2026-08-04 빈 테이블 장애는 200 + `[]`로 응답했다), (4) SPA fallback의 딥링크 서빙(`/stocks/005930.KS` → 200), (5) **ALB 직접 접근 차단**(403 또는 타임아웃 — 둘 다 통과). 검토한 이미지로 배포하려면 `cdk synth --quiet` 후 템플릿·스테이징 입력을 확인하고 `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`로 그 assembly를 배포한다. [2026-09-13 배포 기록](deployments/2026-09-13-universe-100.md)에 검증 절차·태스크 리비전 14·운영 점검을 남겼다. 배포 전 이전 태스크·이미지 식별 정보를 보관한다. 이 기록은 일반적인 롤백 절차의 검증을 의미하지 않는다.
+스모크 스크립트는 6가지를 검증한다: (1) `/api/health` 응답, (2) `/api/market/overview`의 유효한 envelope, (3) `/api/market/quotes?market=us`와 `market=kr`의 **고유·정상 시세 100개씩**(2026-08-04 빈 테이블 장애는 200 + `[]`로 응답했다), (4) SPA fallback의 딥링크 서빙(`/stocks/005930.KS` → 200), (5) **ALB 직접 접근 차단**(403 또는 타임아웃 — 둘 다 통과), (6) 정적 파일이 대체 오리진인 컨테이너가 아니라 S3에서 오는지(ADR-007). 검토한 이미지로 배포하려면 `cdk synth --quiet` 후 템플릿·스테이징 입력을 확인하고 `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`로 그 assembly를 배포한다. [2026-09-13 배포 기록](deployments/2026-09-13-universe-100.md)에 검증 절차·태스크 리비전 14·운영 점검을 남겼다. 배포 전 이전 태스크·이미지 식별 정보를 보관한다. 이 기록은 일반적인 롤백 절차의 검증을 의미하지 않는다.
 
 ## 프로젝트 개요
 

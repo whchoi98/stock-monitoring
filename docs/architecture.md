@@ -51,7 +51,7 @@
 - **Read lifecycle** -- TanStack Query owns shared server keys. GETs carry a 30-second per-attempt deadline and cancellation. Usable cached data survives refresh failure with `DataNotice`; initial failure, pending markets and empty results stay distinct. Watch mode and pending price alerts explicitly poll both markets, including on article pages.
 - **Charts, research and PWA** -- lightweight-charts supports 1W–5Y, MA/Bollinger/reference lines and synced VOL/RSI/MACD panes. SSE research supports free-form questions and explicit article submission. PWA caching owns the app shell only; API requests remain network-backed and updates require the refresh prompt. Strip/news/footer clocks use KST.
 - **backend/static/** -- the `vite build --outDir ../backend/static` output, served by FastAPI `StaticFiles` with an SPA fallback (non-API GET 404 → `index.html`).
-- **CloudFront distribution** -- viewer entry point: redirect-to-https, default behaviour uncached (`CACHING_DISABLED` — the API and the PWA files `sw.js` / `manifest.webmanifest` / `workbox-*.js` / `icons/*`), `/assets/*` (immutable hashed filenames) long-cached (`CACHING_OPTIMIZED`).
+- **CloudFront distribution** -- viewer entry point: redirect-to-https, default behaviour uncached (`CACHING_DISABLED` — the API and the PWA files `sw.js` / `manifest.webmanifest` / `workbox-*.js` / `icons/*`), `/assets/*` (immutable hashed filenames) long-cached (`CACHING_OPTIMIZED`) and read from S3, with the container as fallback (ADR-007).
 
 ### Observability Layer
 - **backend/app/api/health.py** -- `GET /api/health`: always 200 (liveness must not depend on external sources), reporting per-source status (`yahoo`/`rss`/`bedrock`: `ok`/`degraded`/`unknown`) and the age in seconds of every pre-warmed cache key. Used by both the ALB target group and the ECS container health check.
@@ -76,7 +76,7 @@ flowchart TB
   bedrock([Amazon Bedrock<br/>claude-sonnet-5-6])
 
   subgraph presentation["Presentation Layer"]
-    cf["CloudFront Distribution<br/>redirect-to-https, /assets/* long cache"]
+    cf["CloudFront Distribution<br/>redirect-to-https, /assets/* from S3"]
     spa["React 19 / Router 7 SPA<br/>served from backend/static"]
   end
 
@@ -166,7 +166,8 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 | HTTP listener | :80, `open=False` | Default action: fixed 403; priority-1 rule forwards only on `X-Origin-Verify` match |
 | Target group | `stock-monitoring-tg` | Port 8000, health check `/api/health` expecting 200 |
 | Origin request policy | `stock-monitoring-all-viewer-and-viewer-address` | All viewer headers **plus** `CloudFront-Viewer-Address`, all query strings, all cookies |
-| CloudFront distribution | `d2wa9w1vbqlndl` | Default behavior: `CACHING_DISABLED`, `ALLOW_ALL` methods, compress, redirect-to-https, HTTP-only origin (ALB has no cert) with `read_timeout` 60 s; `/assets/*`: `CACHING_OPTIMIZED` |
+| CloudFront distribution | `d2wa9w1vbqlndl` | Default behavior: `CACHING_DISABLED`, `ALLOW_ALL` methods, compress, redirect-to-https, HTTP-only origin (ALB has no cert) with `read_timeout` 60 s; `/assets/*`: `CACHING_OPTIMIZED`, origin group S3 then ALB |
+| Static asset bucket | generated name (`stockmonitoringstack-…`) | Private, read only by this distribution (OAC); filled before the service update by a CDK upload Lambda, earlier files kept, `Retain` (ADR-007) |
 | CloudWatch alarm | `stock-monitoring-alb-5xx` | ELB-generated 5xx ≥ 10 per 5 min; missing data = not breaching |
 | CloudWatch alarm | `stock-monitoring-task-count` | `LiveTaskCount` min < 1 for 2 × 5 min; missing data = **breaching** |
 | Log group | `stock-monitoring` stream prefix | awslogs driver, 2-week retention |
@@ -252,7 +253,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 - **조회 수명** -- TanStack Query의 공유 키를 사용하며 GET에 요청별 30초 제한·취소를 적용한다. 갱신 실패에도 기존 데이터와 `DataNotice`를 유지하고 초기 실패·다른 시장 대기·빈 결과를 구분한다. 관심 목록과 대기 가격 알림은 기사 화면에서도 양 시장을 명시적으로 폴링한다.
 - **차트·리서치·PWA** -- 1W~5Y 차트, MA·볼린저·기준선, 동기 VOL·RSI·MACD 패널과 SSE 자유 질문·기사 분석을 지원한다. PWA는 앱 셸만 캐시하고 API는 네트워크로 요청하며 새 버전은 사용자 새로고침으로 적용한다. 스트립·뉴스·상태 바 시각은 KST다.
 - **backend/static/** -- `vite build --outDir ../backend/static` 산출물. FastAPI `StaticFiles`가 서빙하며 SPA fallback(비-API GET 404 → `index.html`)을 갖는다.
-- **CloudFront 배포** -- 뷰어 진입점: redirect-to-https, 기본 동작은 미캐시(`CACHING_DISABLED` — API와 PWA 파일 `sw.js` / `manifest.webmanifest` / `workbox-*.js` / `icons/*`), `/assets/*`(불변 해시 파일명)는 장기 캐시(`CACHING_OPTIMIZED`).
+- **CloudFront 배포** -- 뷰어 진입점: redirect-to-https, 기본 동작은 미캐시(`CACHING_DISABLED` — API와 PWA 파일 `sw.js` / `manifest.webmanifest` / `workbox-*.js` / `icons/*`), `/assets/*`(불변 해시 파일명)는 S3에서 읽어 장기 캐시(`CACHING_OPTIMIZED`)하고 S3에 없으면 컨테이너가 답한다(ADR-007).
 
 ### Observability Layer (관측 계층)
 - **backend/app/api/health.py** -- `GET /api/health`: 항상 200(생존 판정이 외부 소스에 좌우되면 안 된다). 소스별 상태(`yahoo`/`rss`/`bedrock`: `ok`/`degraded`/`unknown`)와 선제 갱신 캐시 키들의 age(초)를 보고한다. ALB 타깃 그룹과 ECS 컨테이너 헬스체크가 함께 사용한다.
@@ -277,7 +278,7 @@ flowchart TB
   bedrock([Amazon Bedrock<br/>claude-sonnet-5-6])
 
   subgraph presentation["Presentation Layer"]
-    cf["CloudFront Distribution<br/>redirect-to-https, /assets/* long cache"]
+    cf["CloudFront Distribution<br/>redirect-to-https, /assets/* from S3"]
     spa["React 19 / Router 7 SPA<br/>served from backend/static"]
   end
 
@@ -367,7 +368,8 @@ flowchart LR
 | HTTP 리스너 | :80, `open=False` | 기본 동작 고정 403; priority-1 규칙이 `X-Origin-Verify` 일치 시에만 forward |
 | 타깃 그룹 | `stock-monitoring-tg` | 포트 8000, 헬스체크 `/api/health` 200 기대 |
 | Origin request policy | `stock-monitoring-all-viewer-and-viewer-address` | 모든 뷰어 헤더 **+** `CloudFront-Viewer-Address`, 모든 쿼리스트링, 모든 쿠키 |
-| CloudFront 배포 | `d2wa9w1vbqlndl` | 기본 동작: `CACHING_DISABLED`, `ALLOW_ALL` 메서드, 압축, redirect-to-https, HTTP-only 오리진(ALB에 인증서 없음), `read_timeout` 60초; `/assets/*`: `CACHING_OPTIMIZED` |
+| CloudFront 배포 | `d2wa9w1vbqlndl` | 기본 동작: `CACHING_DISABLED`, `ALLOW_ALL` 메서드, 압축, redirect-to-https, HTTP-only 오리진(ALB에 인증서 없음), `read_timeout` 60초; `/assets/*`: `CACHING_OPTIMIZED`, 오리진 그룹은 S3 다음 ALB |
+| 정적 파일 버킷 | 자동 생성 이름(`stockmonitoringstack-…`) | 비공개이며 이 배포판만 읽는다(OAC). CDK 업로드 Lambda가 서비스 갱신 전에 채우고 이전 파일은 남긴다. `Retain` (ADR-007) |
 | CloudWatch 알람 | `stock-monitoring-alb-5xx` | ELB 자체 생성 5xx가 5분에 10건 이상; 결측 = not breaching |
 | CloudWatch 알람 | `stock-monitoring-task-count` | `LiveTaskCount` 최솟값 < 1이 2×5분 지속; 결측 = **breaching** |
 | 로그 그룹 | 스트림 프리픽스 `stock-monitoring` | awslogs 드라이버, 2주 보존 |

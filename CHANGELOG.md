@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a compare link to the stock header
 
 ### Fixed
+- Stop blank screens during deployments (ADR-007). While tasks are replaced, the old one answered 404 for the new version's scripts. Static assets now come from S3, are uploaded before the replacement and are never deleted; the smoke test checks that they do
 - Colour the period returns on the stock screen by direction; the shared stat style had been overriding it
 - Restore `stock-monitoring.whchoi.net`. The v0.2.0 deployment erased the alias and certificate that had been attached in the CloudFront console, so the domain failed with a certificate error from 2026-12-27. Both now live in the CDK stack, and the smoke test runs against this domain
 - Bring back gold, silver, copper and WTI: from 2026-12-30 Yahoo answered the 5-day window of commodity futures with no rows. Indicators now ask for one month first and try the other window once when a symbol comes back empty
@@ -149,6 +150,7 @@ First production release.
 - 종목 헤더에 비교 화면으로 가는 링크 추가
 
 ### Fixed
+- 배포 중 화면이 비던 문제 해결(ADR-007). 태스크가 교체되는 동안 이전 태스크가 새 버전의 스크립트에 404로 답했다. 정적 파일을 S3에서 제공하고 교체 전에 올리며 지우지 않는다. 스모크 테스트가 S3에서 오는지 확인한다
 - 종목 화면의 기간수익률에 등락 색 적용. 공용 통계 셀의 본문색이 등락 색을 덮고 있었다
 - `stock-monitoring.whchoi.net` 접속 복구. v0.2.0 배포가 CloudFront 콘솔에서 연결했던 별칭과 인증서를 지워 2026-12-27부터 인증서 오류로 접속되지 않았다. 이제 둘 다 CDK 스택에서 관리하고 스모크 테스트도 이 도메인으로 실행한다
 - 금, 은, 구리, WTI 지표를 복구했습니다. 2026-12-30부터 Yahoo가 원자재 선물의 5일 조회에 빈 결과를 줬습니다. 지표는 이제 1개월을 먼저 조회하고 빈 심볼만 다른 기간으로 한 번 더 조회합니다

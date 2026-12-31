@@ -8,6 +8,7 @@ CloudFront (redirect-to-https) -> ALB (port 80, CloudFront prefix list only) -> 
 private subnets -> DynamoDB cache + Bedrock. No network resource (VPC/subnet/NAT GW/IGW) is ever
 created here; the pre-existing `cc-on-bedrock-vpc` is referenced only.
 """
+import tempfile
 from pathlib import Path
 
 import aws_cdk as cdk
@@ -23,6 +24,8 @@ from aws_cdk import (
     aws_elasticloadbalancingv2 as elbv2,
     aws_iam as iam,
     aws_logs as logs,
+    aws_s3 as s3,
+    aws_s3_deployment as s3_deployment,
     aws_secretsmanager as secretsmanager,
 )
 from constructs import Construct
@@ -67,6 +70,13 @@ VIEWER_ADDRESS_HEADER = "CloudFront-Viewer-Address"
 # The image build context is the repository root; derived from this file, not the process CWD.
 PROJECT_ROOT = str(Path(__file__).resolve().parents[2])
 
+# Dockerfile의 프론트엔드 빌드 스테이지와 산출물 위치. S3에 올리는 파일을 이미지와 같은 스테이지에서 꺼내므로
+# HTML이 가리키는 파일명과 어긋나지 않는다.
+# The Dockerfile's frontend build stage and its output. The files uploaded to S3 come out of the very stage the image
+# uses, so they match the names in the HTML.
+WEB_STAGE = "web"
+WEB_DIST = "/web/dist"
+
 # Dockerfile의 HEALTHCHECK와 동일한 명령. ECS 에이전트는 이미지에 박힌 HEALTHCHECK를
 # 보지 않으므로 태스크 정의에서 다시 선언해야 효력이 있다 (죽은 태스크 교체를 앞당긴다).
 # Same command as the Dockerfile HEALTHCHECK. The ECS agent ignores the image's own HEALTHCHECK,
@@ -80,7 +90,11 @@ CONTAINER_HEALTHCHECK_CMD = (
 class StockMonitoringStack(cdk.Stack):
     """단일 스택: 캐시/시크릿/컨테이너/ALB/CloudFront/알람 / One stack for the whole service."""
 
-    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+    def __init__(self, scope: Construct, construct_id: str, *, web_assets: str | None = None, **kwargs) -> None:
+        """
+        `web_assets`는 `assets/` 산출물 디렉터리다. 비우면 Dockerfile로 빌드해 꺼낸다 (테스트만 직접 넘긴다).
+        `web_assets` is the built `assets/` directory; left out, it is built with the Dockerfile (only tests pass it).
+        """
         super().__init__(scope, construct_id, **kwargs)
 
         # -------------------------------------------------------------------
@@ -153,6 +167,56 @@ class StockMonitoringStack(cdk.Stack):
             directory=PROJECT_ROOT,
             platform=ecr_assets.Platform.LINUX_ARM64,
         )
+
+        # -------------------------------------------------------------------
+        # 4-1) 정적 파일 버킷 + 업로드 / Static asset bucket and upload (ADR-007)
+        #
+        # 태스크가 교체되는 동안에는 이전 버전과 새 버전이 함께 요청을 받는다. 파일이 컨테이너 안에만 있으면
+        # 새 HTML이 가리키는 `/assets/*`를 이전 태스크가 404로 답해 화면이 빈다 (2026-12-31 배포에서 확인).
+        # 그래서 새 파일을 교체 전에 올리고 이전 파일은 지우지 않는다(`prune=False`). 열어 둔 탭이 나중에 요청하는
+        # 이전 버전의 파일도 남는다. 배포 한 번에 최대 약 4.7MB라 만료 규칙은 두지 않는다. 나이로 지우면 오래 배포하지
+        # 않았을 때 사용 중인 파일이 사라진다.
+        # While tasks are replaced, both versions answer requests. With the files only inside the containers, the old
+        # task answers 404 for the `/assets/*` the new HTML points at and the screen stays blank (seen in the 2026-12-31
+        # deployment). So new files go up before the replacement and earlier ones are kept (`prune=False`), which also
+        # serves tabs left open on an earlier version. A deployment adds up to about 4.7 MB, so there is no expiry rule:
+        # expiring by age would delete files still in use after a long gap between deployments.
+        # -------------------------------------------------------------------
+        # 이름은 자동 생성이다(`stockmonitoringstack-...`): 고정하면 롤백 뒤 남은 버킷과 충돌한다.
+        # The name is generated (`stockmonitoringstack-...`): a fixed one would collide with a bucket left by a rollback.
+        asset_bucket = s3.Bucket(
+            self,
+            "AssetBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+        )
+        # CDK는 업로드 구성을 만들 때 파일을 cdk.out으로 복사하므로 꺼낸 임시 디렉터리는 바로 지워도 된다.
+        # CDK copies the files into cdk.out while constructing the upload, so the extracted directory can go right after.
+        with tempfile.TemporaryDirectory() as extracted:
+            if web_assets is None:
+                web_assets = cdk.DockerImage.from_build(
+                    PROJECT_ROOT, target_stage=WEB_STAGE, platform=ecr_assets.Platform.LINUX_ARM64.platform
+                ).cp(f"{WEB_DIST}/assets/.", extracted)
+            # 경로가 어긋나면 모든 요청이 대체 오리진으로 넘어가 문제가 드러나지 않는다. 배포 전에 멈춘다.
+            # With a wrong path every request would quietly use the fallback origin, so stop before deploying.
+            if not any(Path(web_assets).glob("index-*.js")):
+                raise ValueError(f"no index-*.js at the top of the asset directory: {web_assets}")
+            asset_upload = s3_deployment.BucketDeployment(
+                self,
+                "AssetUpload",
+                sources=[s3_deployment.Source.asset(web_assets)],
+                destination_bucket=asset_bucket,
+                destination_key_prefix="assets",
+                prune=False,
+                cache_control=[s3_deployment.CacheControl.from_string("public, max-age=31536000, immutable")],
+                log_group=logs.LogGroup(
+                    self,
+                    "AssetUploadLogs",
+                    retention=logs.RetentionDays.TWO_WEEKS,
+                    removal_policy=cdk.RemovalPolicy.DESTROY,
+                ),
+            )
 
         # -------------------------------------------------------------------
         # 5) 태스크 정의 (0.5 vCPU / 1GB) + 권한 + 로그 / Task definition, IAM, logs
@@ -252,6 +316,8 @@ class StockMonitoringStack(cdk.Stack):
             min_healthy_percent=100,
             max_healthy_percent=200,
         )
+        # 새 파일이 모두 올라간 뒤에 태스크를 교체한다 (4-1) / Tasks are replaced only once the new files are up (4-1)
+        service.node.add_dependency(asset_upload)
 
         # -------------------------------------------------------------------
         # 7) ALB - public 서브넷 + 전용 SG(prefix list 1규칙) / ALB with its own SG
@@ -367,6 +433,15 @@ class StockMonitoringStack(cdk.Stack):
             # idle timeout already suffices.
             read_timeout=cdk.Duration.seconds(60),
         )
+        # 정적 파일은 S3에서 읽고, S3에 없거나 S3가 실패하면 컨테이너가 답한다. OAC에는 목록 권한이 없어 없는 파일은
+        # 404가 아니라 403이다.
+        # Static files come from S3; the container answers when S3 lacks the file or fails. The OAC has no list
+        # permission, so a missing file is a 403 rather than a 404.
+        asset_origin = origins.OriginGroup(
+            primary_origin=origins.S3BucketOrigin.with_origin_access_control(asset_bucket),
+            fallback_origin=origin,
+            fallback_status_codes=[403, 404, 500, 502, 503, 504],
+        )
         # 보안 응답 헤더 - AWS 관리형 정책이라 새 리소스가 없다 (HSTS, nosniff, SAMEORIGIN, Referrer-Policy).
         # Security response headers through the AWS managed policy, so no new resource (HSTS, nosniff, SAMEORIGIN, Referrer-Policy).
         security_headers = cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS
@@ -402,7 +477,7 @@ class StockMonitoringStack(cdk.Stack):
             # /assets/* are vite's immutable hashed filenames: long cache, no query strings needed.
             additional_behaviors={
                 "/assets/*": cloudfront.BehaviorOptions(
-                    origin=origin,
+                    origin=asset_origin,
                     viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                     cache_policy=cloudfront.CachePolicy.CACHING_OPTIMIZED,
                     response_headers_policy=security_headers,
