@@ -51,6 +51,63 @@ class Indicator(BaseModel):
     unit: str
 
 
+class StockMetrics(BaseModel):
+    """
+    종목 찾기와 비교가 쓰는 느린 값 / Slow-moving values behind the screener and the comparison.
+
+    현재가와 비교하는 값(52주 위치 등)은 화면이 실시간 가격으로 계산한다. Yahoo가 주지 않는 값은 None이다
+    (한국 종목의 PER·PBR 등). 배당수익률은 퍼센트 단위다.
+    Values relative to the price are computed by the screen from the live quote. What Yahoo omits stays None (KR
+    ratios, for one). The dividend yield is in percent.
+    """
+    symbol: str
+    week52_high: Optional[float] = None
+    week52_low: Optional[float] = None
+    ma50: Optional[float] = None
+    ma200: Optional[float] = None
+    avg_volume: Optional[int] = None
+    pe_ratio: Optional[float] = None
+    forward_pe: Optional[float] = None
+    pbr: Optional[float] = None
+    dividend_yield: Optional[float] = None
+    # 1(적극 매수)~5(매도) / 1 (strong buy) to 5 (sell)
+    analyst_rating: Optional[float] = None
+    # 다음 실적 발표 (ISO 8601 UTC) / Next earnings release (ISO 8601 UTC)
+    earnings_at: Optional[str] = None
+    # Yahoo의 추정 일정이면 True / True when the date is Yahoo's estimate
+    earnings_estimated: bool = False
+
+
+class GlobalAsset(BaseModel):
+    """글로벌 화면의 지수·환율·금리·원자재·가상자산·ETF / An index, currency, yield, commodity, coin or ETF."""
+    symbol: str
+    name: str
+    group: str
+    unit: str
+    value: float
+    change: float
+    change_pct: float
+    week52_high: Optional[float] = None
+    week52_low: Optional[float] = None
+
+
+class EconomicEvent(BaseModel):
+    """경제지표 발표 일정 / A scheduled economic release."""
+    name: str
+    # 주요 지표만 한국어 이름이 있다 / Only the major releases carry a Korean name
+    name_ko: Optional[str] = None
+    country: Literal["US", "KR"]
+    at: str
+    period: str = ""
+    unit: str = ""
+    actual: Optional[float] = None
+    expected: Optional[float] = None
+    previous: Optional[float] = None
+    major: bool = False
+    # Yahoo가 여러 날에 되풀이한 일정 - 첫 날짜만 남긴다 / Repeated across days by Yahoo; only the first date is kept
+    unconfirmed: bool = False
+
+
 # ============================================================================
 # News Models (뉴스)
 # ============================================================================

@@ -31,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
-from app.api import ai, health, market, stocks
+from app.api import ai, health, insights, market, stocks
 from app.cache.dynamo import DynamoCache
 from app.cache.memory import MemoryCache
 from app.cache.tiered import TieredCache
@@ -297,6 +297,7 @@ def create_app(state: Optional[AppState] = None, *, background: bool = False) ->
 
     app.include_router(health.router)
     app.include_router(market.router)
+    app.include_router(insights.router)
     app.include_router(stocks.router)
     app.include_router(ai.router)
 

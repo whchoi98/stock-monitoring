@@ -37,11 +37,18 @@ SOURCE_RSS = "rss"
 # 고정 캐시 키 / Fixed cache keys
 KEY_OVERVIEW = "overview"
 KEY_NEWS_FEED = "news:feed"
+KEY_GLOBAL = "global"
+KEY_CALENDAR = "calendar:economic"
 
 
 def key_quotes(market: str) -> str:
     """시장별 시세 캐시 키 / Per-market quotes cache key."""
     return f"quotes:{market}"
+
+
+def key_metrics(market: str) -> str:
+    """시장별 종목 지표 캐시 키 / Per-market stock metrics cache key."""
+    return f"metrics:{market}"
 
 
 def key_detail(symbol: str) -> str:

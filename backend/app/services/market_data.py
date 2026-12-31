@@ -543,6 +543,56 @@ def fetch_indicators() -> list[Indicator]:
 # 시세 / Quotes
 # ---------------------------------------------------------------------------
 
+def fetch_quote_rows(symbols: Sequence[str], timeout: float) -> list:
+    """
+    Yahoo quote 배치의 원시 행 (HTTP 요청 1건) / Raw rows of one Yahoo quote batch (a single HTTP request).
+
+    시세(`_batch_quotes`), 종목 지표(`stock_metrics`), 글로벌 자산(`global_markets`)이 같은 요청을 쓴다. 행의 형태와
+    값은 검증하지 않으므로 호출부가 확인한다. 실패는 예외다.
+    Shared by the quotes, the stock metrics and the global assets. Rows are not validated here; callers do that.
+    A failure raises.
+    """
+    payload = YfData().get_raw_json(
+        "https://query1.finance.yahoo.com/v7/finance/quote",
+        params={
+            "symbols": ",".join(symbols),
+            "formatted": "false",
+            "lang": "en-US",
+            "region": "US",
+        },
+        timeout=timeout,
+    )
+    response = payload["quoteResponse"]
+    rows = response["result"]
+    if response.get("error") or not isinstance(rows, list):
+        raise ValueError("invalid quote response")
+    return rows
+
+
+def fetch_recent_closes(symbols: Sequence[str]) -> Dict[str, List[float]]:
+    """
+    심볼별 최근 종가 (지표와 같은 기간·예산) / Recent closes per symbol, on the indicators' period and budget.
+
+    배치가 등락을 주지 않는 원자재 선물에 쓴다. 실패하거나 종가가 없는 심볼은 결과에 없다.
+    For the commodity futures, whose batch rows carry no change. Failed or empty symbols are absent.
+    """
+    closes: Dict[str, List[float]] = {}
+    frames = _serial_frames(
+        symbols, INDICATOR_PERIOD, _now() + INDICATOR_FETCH_DEADLINE,
+        deadline_event="recent_closes_deadline_reached",
+        failure_event="recent_closes_download_failed",
+        parsed_so_far=closes,
+    )
+    for symbol, frame in frames:
+        sub = _sub_frame(frame, symbol, 1)
+        series = None if sub is None else _valid_closes(sub)
+        if series is None or series.empty:
+            _warn("recent_closes_missing", symbol=symbol)
+            continue
+        closes[symbol] = [float(value) for value in series.tolist()]
+    return closes
+
+
 def _batch_quotes(
     symbols: Sequence[str],
     market: str,
@@ -563,20 +613,7 @@ def _batch_quotes(
     if remaining <= 0:
         return {}
     try:
-        payload = YfData().get_raw_json(
-            "https://query1.finance.yahoo.com/v7/finance/quote",
-            params={
-                "symbols": ",".join(symbols),
-                "formatted": "false",
-                "lang": "en-US",
-                "region": "US",
-            },
-            timeout=min(DOWNLOAD_TIMEOUT, remaining),
-        )
-        response = payload["quoteResponse"]
-        rows = response["result"]
-        if response.get("error") or not isinstance(rows, list):
-            raise ValueError("invalid quote response")
+        rows = fetch_quote_rows(symbols, min(DOWNLOAD_TIMEOUT, remaining))
     except Exception as exc:
         _warn("quote_batch_failed", market=market, error=str(exc))
         return {}

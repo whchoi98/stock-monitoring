@@ -475,6 +475,55 @@ INDICATORS = {
     "ETH-USD": ("Ethereum", "$"),
 }
 
+# 글로벌 화면의 자산: 묶음 -> (yfinance 심볼, 화면 이름, 단위). 배치 요청 한 번으로 조회한다.
+# Assets on the global screen: group -> (yfinance symbol, display name, unit), read in one batch request.
+GLOBAL_ASSETS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "americas": (
+        ("^GSPC", "S&P 500", ""), ("^IXIC", "나스닥 종합", ""), ("^DJI", "다우존스", ""),
+        ("^RUT", "러셀 2000", ""), ("^SOX", "필라델피아 반도체", ""), ("^VIX", "VIX 변동성", ""),
+    ),
+    "asia": (
+        ("^KS11", "코스피", ""), ("^KQ11", "코스닥", ""), ("^N225", "닛케이 225", ""),
+        ("^HSI", "항셍", ""), ("000001.SS", "상하이 종합", ""), ("^TWII", "대만 가권", ""),
+    ),
+    "europe": (
+        ("^STOXX50E", "유로 스톡스 50", ""), ("^GDAXI", "독일 DAX", ""),
+        ("^FTSE", "영국 FTSE 100", ""), ("^FCHI", "프랑스 CAC 40", ""),
+    ),
+    "fx": (
+        ("KRW=X", "원/달러", "KRW"), ("JPYKRW=X", "원/100엔", "KRW"), ("EURKRW=X", "원/유로", "KRW"),
+        ("CNYKRW=X", "원/위안", "KRW"), ("EURUSD=X", "달러/유로", "USD"), ("JPY=X", "엔/달러", "JPY"),
+        ("DX-Y.NYB", "달러 인덱스", ""),
+    ),
+    "rates": (
+        ("^IRX", "13주", "%"), ("^FVX", "5년", "%"), ("^TNX", "10년", "%"), ("^TYX", "30년", "%"),
+    ),
+    "commodity": (
+        ("CL=F", "WTI 원유", "USD"), ("BZ=F", "브렌트유", "USD"), ("NG=F", "천연가스", "USD"),
+        ("GC=F", "금", "USD"), ("SI=F", "은", "USD"), ("HG=F", "구리", "USD"),
+    ),
+    "crypto": (
+        ("BTC-USD", "비트코인", "USD"), ("ETH-USD", "이더리움", "USD"), ("SOL-USD", "솔라나", "USD"),
+        ("XRP-USD", "리플", "USD"), ("BNB-USD", "비앤비", "USD"),
+    ),
+    "etf_us": (
+        ("SPY", "S&P 500", "USD"), ("QQQ", "나스닥 100", "USD"), ("IWM", "러셀 2000", "USD"),
+        ("SCHD", "미국 배당주", "USD"), ("SOXX", "반도체", "USD"), ("XLK", "기술", "USD"),
+        ("XLF", "금융", "USD"), ("XLE", "에너지", "USD"), ("XLV", "헬스케어", "USD"),
+        ("TLT", "미국 장기국채", "USD"), ("GLD", "금", "USD"),
+    ),
+    "etf_kr": (
+        ("069500.KS", "KODEX 200", "KRW"), ("229200.KS", "KODEX 코스닥150", "KRW"),
+        ("360750.KS", "TIGER 미국S&P500", "KRW"), ("133690.KS", "TIGER 미국나스닥100", "KRW"),
+        ("458730.KS", "TIGER 미국배당다우존스", "KRW"), ("091160.KS", "KODEX 반도체", "KRW"),
+        ("305720.KS", "KODEX 2차전지산업", "KRW"), ("122630.KS", "KODEX 레버리지", "KRW"),
+        ("114800.KS", "KODEX 인버스", "KRW"),
+    ),
+}
+
+# 원화 대비 엔은 100엔 단위로 읽는다 / The yen is read per 100 against the won
+GLOBAL_SCALE = {"JPYKRW=X": 100}
+
 # 섹터별 관련 경제 지표 매핑: 종목 섹터를 관련 경제 지표 심볼에 연결
 # Sector-to-related-economic-indicators mapping: maps stock sectors to relevant indicator symbols
 SECTOR_INDICATOR_MAP = {
@@ -540,6 +589,10 @@ AI_TTL = 21600               # 6시간 / 6 hours
 # 종목 뉴스는 스케줄러가 갱신하지 않으므로 TTL이 곧 신선도다 / No scheduler refreshes per-symbol news, so this TTL is its freshness
 COMPANY_NEWS_TTL = 1800      # 30분 / 30 minutes
 L2_TTL = 86400               # 24시간 / 24 hours
+# 아래 셋은 화면이 열려 있을 때만 조회한다 / These three are fetched only while a screen asks for them
+METRICS_TTL = 600            # 종목 지표 10분 / stock metrics: 10 minutes
+GLOBAL_TTL = 120             # 글로벌 자산 2분 / global assets: 2 minutes
+CALENDAR_TTL = 3600          # 경제지표 일정 1시간 / economic calendar: 1 hour
 
 # 환경변수 설정 (기본값 포함) / Environment variable settings (with defaults)
 CACHE_TABLE = os.environ.get("CACHE_TABLE", "stock-monitoring-cache")
