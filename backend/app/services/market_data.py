@@ -43,7 +43,13 @@ class QuotesUnavailableError(RuntimeError):
 
 # 지수/지표 조회 기간 - 휴장일 NaN 행을 흡수할 만큼 넉넉히 / Period for indices & indicators (absorbs holiday NaN rows)
 INDEX_PERIOD = "5d"
-INDICATOR_PERIOD = "5d"
+# 지표는 1개월을 먼저 묻는다 - 2026-12-30부터 Yahoo가 원자재 선물(`=F`)의 5d에 0행을 주고 1mo에는 정상 값을
+# 줬다. 요청 1건의 비용은 같다(~0.25s). 첫 기간이 비면 다른 기간으로 한 번 더 묻는다.
+# Indicators ask for one month first: from 2026-12-30 Yahoo answered `5d` with zero rows for the commodity
+# futures (`=F`) while `1mo` stayed normal, and a request costs the same (~0.25s). When the first period is
+# empty the other one is asked once.
+INDICATOR_PERIOD = "1mo"
+INDICATOR_FALLBACK_PERIOD = "5d"
 # 시세 조회 기간 / Period for quotes
 QUOTE_PERIOD = "7d"
 
@@ -446,39 +452,35 @@ def indicator_symbols() -> list[str]:
     return list(config.INDICATORS)
 
 
-def fetch_indicators() -> list[Indicator]:
+def _indicator_pass(
+    symbols: Sequence[str], period: str, deadline: float, parsed: Dict[str, Indicator]
+) -> list[str]:
     """
-    환율/금리/원자재 등 경제지표를 한 번의 일괄 다운로드로 조회 / Fetch economic indicators in one batch download.
+    지표를 한 번 순회하며 `parsed`를 채운다 / One pass over the indicators, filling `parsed`.
 
-    심볼당 요청 1건을 순차로 내고 dropna로 휴장일 NaN 행을 흡수한다 (`fetch_indices`와 동일한 규약).
-    One serial request per symbol, with dropna absorbing holiday NaN rows (same contract as `fetch_indices`).
-
-    `INDICATOR_FETCH_DEADLINE`이 만료되면 남은 심볼을 포기하고 파싱된 행만 반환한다 (예외 없음).
-    On `INDICATOR_FETCH_DEADLINE` expiry the remaining symbols are dropped and the parsed rows returned.
+    Args:
+        symbols: 요청할 심볼 / Symbols to request.
+        period: yfinance 조회 기간 / yfinance period.
+        deadline: `_now()` 기준 종료 시각 / `_now()`-based cutoff.
+        parsed: 심볼 → Indicator 누적 결과 / Accumulated results by symbol.
 
     Returns:
-        Indicator 리스트 (실패·예산 초과 심볼은 제외) / List of Indicator (failed and unbudgeted symbols omitted).
+        응답은 왔지만 종가가 하나도 없는 심볼 / Symbols answered without a single close.
     """
-    symbols = indicator_symbols()  # 커버리지 판정과 같은 목록 / the very list the coverage gate counts
-    results: list[Indicator] = []
-
+    empty: list[str] = []
     frames = _serial_frames(
-        symbols, INDICATOR_PERIOD, _now() + INDICATOR_FETCH_DEADLINE,
+        symbols, period, deadline,
         deadline_event="indicators_deadline_reached",
         failure_event="indicator_download_failed",
-        parsed_so_far=results,
+        parsed_so_far=parsed,
     )
     for symbol, frame in frames:
         try:
             name, unit = config.INDICATORS[symbol]
             sub = _sub_frame(frame, symbol, 1)
-            if sub is None:
-                _warn("indicator_data_missing", symbol=symbol)
-                continue
-
-            closes = _valid_closes(sub)
-            if closes.empty:
-                _warn("indicator_data_missing", symbol=symbol)
+            closes = None if sub is None else _valid_closes(sub)
+            if closes is None or closes.empty:
+                empty.append(symbol)
                 continue
 
             value = _safe_float(closes.iloc[-1], float("nan"))
@@ -488,20 +490,53 @@ def fetch_indicators() -> list[Indicator]:
             prev = _safe_float(closes.iloc[-2], value) if len(closes) > 1 else value
             change, pct = _change(value, prev)
 
-            results.append(
-                Indicator(
-                    symbol=symbol,
-                    name=name,
-                    value=value,
-                    change=change,
-                    change_pct=pct,
-                    unit=unit,
-                )
+            parsed[symbol] = Indicator(
+                symbol=symbol,
+                name=name,
+                value=value,
+                change=change,
+                change_pct=pct,
+                unit=unit,
             )
         except Exception as exc:
             _warn("indicator_parse_failed", symbol=symbol, error=str(exc))
 
-    return results
+    return empty
+
+
+def fetch_indicators() -> list[Indicator]:
+    """
+    환율/금리/원자재 등 경제지표를 심볼당 요청 1건씩 순차로 조회 / Fetch economic indicators serially, one request each.
+
+    dropna로 휴장일 NaN 행을 흡수한다 (`fetch_indices`와 동일한 규약). 종가가 하나도 없는 심볼은 전체
+    순회가 끝난 뒤 `INDICATOR_FALLBACK_PERIOD`로 한 번 더 묻는다 — 같은 예산을 쓰므로 먼저 재조회하면
+    뒤에 있는 지표가 밀려난다.
+    dropna absorbs holiday NaN rows (same contract as `fetch_indices`). A symbol without a single close is
+    asked once more with `INDICATOR_FALLBACK_PERIOD`, only after the full pass: retries share the budget,
+    so retrying in place would displace the indicators behind it.
+
+    `INDICATOR_FETCH_DEADLINE`이 만료되면 남은 심볼을 포기하고 파싱된 행만 반환한다 (예외 없음).
+    On `INDICATOR_FETCH_DEADLINE` expiry the remaining symbols are dropped and the parsed rows returned.
+
+    Returns:
+        config 순서의 Indicator 리스트 (실패·예산 초과 심볼은 제외).
+        List of Indicator in config order (failed and unbudgeted symbols omitted).
+    """
+    symbols = indicator_symbols()  # 커버리지 판정과 같은 목록 / the very list the coverage gate counts
+    deadline = _now() + INDICATOR_FETCH_DEADLINE
+    parsed: Dict[str, Indicator] = {}
+
+    empty = _indicator_pass(symbols, INDICATOR_PERIOD, deadline, parsed)
+    if empty:
+        _indicator_pass(empty, INDICATOR_FALLBACK_PERIOD, deadline, parsed)
+        recovered = [symbol for symbol in empty if symbol in parsed]
+        if recovered:
+            _warn("indicator_period_fallback", period=INDICATOR_FALLBACK_PERIOD, symbols=recovered)
+        for symbol in empty:
+            if symbol not in parsed:
+                _warn("indicator_data_missing", symbol=symbol)
+
+    return [parsed[symbol] for symbol in symbols if symbol in parsed]
 
 
 # ---------------------------------------------------------------------------

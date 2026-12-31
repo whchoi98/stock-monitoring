@@ -47,19 +47,19 @@ cd ..
 ### 3. Verify
 
 ```bash
-# Full test suite: backend pytest + frontend vitest (1019 tests: backend 507 + frontend 512)
+# Full test suite: backend pytest + frontend vitest (1023 tests: backend 511 + frontend 512)
 make test
 ```
 
 Individually:
 
 ```bash
-cd backend && .venv/bin/pytest -q        # backend (507 tests)
+cd backend && .venv/bin/pytest -q        # backend (511 tests)
 cd frontend && npx vitest run            # frontend (512 tests)
 cd frontend && npm run lint              # oxlint
 ```
 
-Browser validation (20 more scenarios, 1039 tests in total):
+Browser validation (20 more scenarios, 1043 tests in total):
 
 ```bash
 cd frontend
@@ -198,19 +198,19 @@ cd ..
 ### 3. 검증
 
 ```bash
-# 전체 테스트: 백엔드 pytest + 프론트엔드 vitest (1019개: 백엔드 507 + 프런트엔드 512)
+# 전체 테스트: 백엔드 pytest + 프론트엔드 vitest (1023개: 백엔드 511 + 프런트엔드 512)
 make test
 ```
 
 개별 실행:
 
 ```bash
-cd backend && .venv/bin/pytest -q        # 백엔드 (507개)
+cd backend && .venv/bin/pytest -q        # 백엔드 (511개)
 cd frontend && npx vitest run            # 프론트엔드 (512개)
 cd frontend && npm run lint              # oxlint
 ```
 
-브라우저 검증(20개 추가 시나리오, 총 1039개 테스트):
+브라우저 검증(20개 추가 시나리오, 총 1043개 테스트):
 
 ```bash
 cd frontend

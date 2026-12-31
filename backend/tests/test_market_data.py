@@ -293,7 +293,7 @@ def test_fetch_indicators_values_and_units(monkeypatch):
 
     # 심볼당 요청 1건, config 순서 그대로 / one request per symbol, in config order
     assert [symbols for symbols, _kwargs in calls] == [[s] for s in config.INDICATORS]
-    assert all(kwargs["period"] == "5d" for _symbols, kwargs in calls)
+    assert all(kwargs["period"] == "1mo" for _symbols, kwargs in calls)
     assert all(kwargs["timeout"] == market_data.DOWNLOAD_TIMEOUT for _symbols, kwargs in calls)
 
     assert len(out) == len(config.INDICATORS)
@@ -343,6 +343,107 @@ def test_fetch_indicators_stops_issuing_requests_when_the_deadline_expires(monke
     assert len(calls) == 2  # 11심볼이 아니라 예산이 허용한 만큼만 / only what the budget allowed
     assert [i.symbol for i in out] == [symbols[0] for symbols in calls]
     assert "indicators_deadline_reached" in {p.get("event") for p in _warning_payloads(caplog)}
+
+
+COMMODITIES = [symbol for symbol in config.INDICATORS if symbol.endswith("=F")]
+
+
+def test_fetch_indicators_needs_no_retry_when_only_the_short_window_is_empty(monkeypatch, caplog):
+    """
+    5일 조회만 비는 심볼은 추가 요청 없이 나온다 (2026-12-30 원자재 선물 4종 누락).
+    Symbols whose 5-day window alone is empty come back without an extra request (the four commodity
+    futures that vanished on 2026-12-30: Yahoo answered `5d` with no rows and `1mo` normally).
+
+    5d를 먼저 물으면 요청이 11건에서 15건이 되어 콜드 스타트에서 5초 예산을 넘기고 뒤의 두 심볼을 잃는다.
+    Asking `5d` first turns 11 requests into 15, which overran the 5s budget on a cold start and lost two.
+    """
+    calls = []
+
+    def download(symbols, **kw):
+        calls.append(symbols[0])
+        if symbols[0] in COMMODITIES and kw["period"] == "5d":
+            return pd.DataFrame()
+        return fake_download(symbols, **kw)
+
+    monkeypatch.setattr(market_data.yf, "download", download)
+    with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+        out = market_data.fetch_indicators()
+
+    assert [i.symbol for i in out] == list(config.INDICATORS)
+    assert calls == list(config.INDICATORS)
+    assert _warning_payloads(caplog) == []
+
+
+def test_fetch_indicators_retries_empty_symbols_with_the_other_period(monkeypatch, caplog):
+    """
+    첫 기간이 빈 심볼은 다른 기간으로 한 번 더 조회해 채운다.
+    A symbol whose first period is empty is asked once more with the other period.
+
+    재조회는 첫 순회가 끝난 뒤에 한다 — 같은 예산을 쓰므로 먼저 하면 뒤의 환율·금리가 밀려난다.
+    Retries wait for the first pass to finish: they share its budget and must not displace later rows.
+    """
+    calls = []
+
+    def download(symbols, **kw):
+        calls.append((symbols[0], kw["period"]))
+        if symbols[0] in COMMODITIES and kw["period"] == "1mo":
+            return pd.DataFrame()
+        return fake_download(symbols, **kw)
+
+    monkeypatch.setattr(market_data.yf, "download", download)
+    with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+        out = market_data.fetch_indicators()
+
+    assert [i.symbol for i in out] == list(config.INDICATORS)  # 화면 순서 유지 / display order kept
+    assert all(i.value == 110.0 and i.change == pytest.approx(10.0) for i in out)
+    assert calls == [(s, "1mo") for s in config.INDICATORS] + [(s, "5d") for s in COMMODITIES]
+    # 복구는 한 줄로 남기고 누락 경고는 내지 않는다 / one line for the recovery, no missing warning
+    assert [(p["event"], p["symbols"]) for p in _warning_payloads(caplog)] == [
+        ("indicator_period_fallback", COMMODITIES)
+    ]
+
+
+def test_fetch_indicators_warns_once_when_both_periods_are_empty(monkeypatch, caplog):
+    """두 기간 모두 비면 심볼당 한 번만 경고하고 뺀다 / Empty for both periods: one warning each, row omitted."""
+    monkeypatch.setattr(
+        market_data.yf, "download",
+        lambda symbols, **kw: _empty_frame(symbols) if symbols[0] in COMMODITIES else fake_download(symbols, **kw),
+    )
+    with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+        out = market_data.fetch_indicators()
+
+    assert [i.symbol for i in out] == [s for s in config.INDICATORS if s not in COMMODITIES]
+    assert [(p["event"], p["symbol"]) for p in _warning_payloads(caplog)] == [
+        ("indicator_data_missing", symbol) for symbol in COMMODITIES
+    ]
+
+
+def test_indicator_retries_stay_inside_the_shared_deadline(monkeypatch, caplog):
+    """
+    재조회도 같은 `INDICATOR_FETCH_DEADLINE`을 쓴다 — 예산이 끝나면 요청 없이 누락으로 남긴다.
+    Retries spend the same `INDICATOR_FETCH_DEADLINE`; once it is gone they are not issued at all.
+    """
+    clock = {"t": 0.0}
+    calls = []
+
+    def download(symbols, **kw):
+        calls.append((symbols[0], kw["period"]))
+        # 첫 순회와 재조회 1건이면 예산이 끝난다 / the first pass plus one retry spends the budget
+        clock["t"] += market_data.INDICATOR_FETCH_DEADLINE / (len(config.INDICATORS) + 1) + 1e-6
+        if symbols[0] in COMMODITIES and kw["period"] == "1mo":
+            return pd.DataFrame()
+        return fake_download(symbols, **kw)
+
+    monkeypatch.setattr(market_data, "_now", lambda: clock["t"])
+    monkeypatch.setattr(market_data.yf, "download", download)
+    with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+        out = market_data.fetch_indicators()
+
+    assert [call for call in calls if call[1] == "5d"] == [(COMMODITIES[0], "5d")]
+    assert [i.symbol for i in out] == [s for s in config.INDICATORS if s not in COMMODITIES[1:]]
+    payloads = _warning_payloads(caplog)
+    assert "indicators_deadline_reached" in {p["event"] for p in payloads}
+    assert [p["symbol"] for p in payloads if p["event"] == "indicator_data_missing"] == COMMODITIES[1:]
 
 
 # ---------------------------------------------------------------------------

@@ -136,7 +136,7 @@ stock-monitoring/
       services/          # Yahoo Finance data, charts, fundamentals, news, simulation, summary, Bedrock AI
       cache/             # Tiered cache (in-memory L1 + DynamoDB L2 + single-flight orchestration)
       core/              # Config (symbol universe, Korean names, TTLs, env), scheduler, market hours
-    tests/               # pytest suite (507)
+    tests/               # pytest suite (511)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API client, react-query hooks, SSE AI-stream hooks, types
@@ -159,10 +159,10 @@ stock-monitoring/
 ## Testing
 
 ```bash
-# Run all tests (backend + frontend) — 507 pytest + 512 vitest
+# Run all tests (backend + frontend) — 511 pytest + 512 vitest
 make test
 
-# Backend only (pytest, 507 tests)
+# Backend only (pytest, 511 tests)
 cd backend && .venv/bin/pytest -q
 
 # Frontend only (vitest, 512 tests) + type check + lint
@@ -338,7 +338,7 @@ stock-monitoring/
       services/          # Yahoo Finance 데이터, 차트, 재무지표, 뉴스, 시뮬레이션, 요약, Bedrock AI
       cache/             # 계층형 캐시 (인메모리 L1 + DynamoDB L2 + single-flight 오케스트레이션)
       core/              # 설정(심볼 유니버스·한글 종목명·TTL·env), 스케줄러, 장 운영 시간
-    tests/               # pytest 테스트 (507)
+    tests/               # pytest 테스트 (511)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API 클라이언트, react-query 훅, SSE AI 스트림 훅, 타입
@@ -361,10 +361,10 @@ stock-monitoring/
 ## 테스트
 
 ```bash
-# Run all tests (backend + frontend) — 507 pytest + 512 vitest
+# Run all tests (backend + frontend) — 511 pytest + 512 vitest
 make test
 
-# Backend only (pytest, 507 tests)
+# Backend only (pytest, 511 tests)
 cd backend && .venv/bin/pytest -q
 
 # Frontend only (vitest, 512 tests) + type check + lint
