@@ -28,6 +28,7 @@ Release [v0.2.0](https://github.com/whchoi98/stock-monitoring/releases/tag/v0.2.
 ## Features
 
 - **Market workbench** — prominent US/KR/watch navigation preserved in the URL, a tracked-universe breadth summary including unchanged stocks, and clickable leaders. Combine unlimited symbol/Korean-name/initial search with sector and movement filters, sort missing values last, export the displayed rows as UTF-8 CSV, and remember table density. Phones offer a compact view plus “전체 열” for all columns and sorting.
+- **Exploration menus (ADR-006)** — a stock screener with ten presets, a comparison of up to four stocks across both markets rebased to 0%, a global board of 58 assets (indices, FX, Treasury yields, commodities, crypto, ETFs), a calendar of earnings dates and US/KR economic releases in Korean time, and a portfolio kept only in the browser. None of them calls the AI.
 - **Recoverable monitoring** — failed refreshes retain the last data alongside a retry notice; both watchlist markets refresh every 45 seconds, partial results stay usable, and in-flight lookups are distinguished from empty results. GET requests have a 30-second deadline and cancellation. The strip, news timestamps and footer clock use KST.
 
 - **Real-time market workspace** — US (S&P 500, NASDAQ, DOW) and KR (KOSPI, KOSDAQ) indices, 200 tracked stocks (US 100 + KR 100) and 11 economic indicators (oil, metals, FX, US 10Y, BTC/ETH) refreshed on a market-hours-aware schedule (45 s quotes / 120 s news); a sticky market strip with an indicator crawl, a MACRO panel, sector heat bars and a quote monitor with US / KR / ★watch scope tabs
@@ -136,15 +137,15 @@ stock-monitoring/
       services/          # Yahoo Finance data, charts, fundamentals, news, simulation, summary, Bedrock AI
       cache/             # Tiered cache (in-memory L1 + DynamoDB L2 + single-flight orchestration)
       core/              # Config (symbol universe, Korean names, TTLs, env), scheduler, market hours
-    tests/               # pytest suite (511)
+    tests/               # pytest suite (549)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API client, react-query hooks, SSE AI-stream hooks, types
       components/        # common / market / stock components (chart indicator maths lives in stock/)
       lib/               # format, clock, search (+ Hangul 초성), news filter, localStorage stores (watchlist, alerts, panels), online state (offline badge), SSE parser
-      pages/             # Dashboard, StockDetail, ArticleAnalysis + ArticleStart form
-      styles/            # tokens.css, global.css, workspace.css
-    e2e/                 # 18 Chromium scenarios; snapshot API fixtures, no Yahoo/AWS calls
+      pages/             # Dashboard, StockDetail, Screener, Compare, GlobalMarkets, Calendar, Portfolio, ArticleAnalysis + ArticleStart form
+      styles/            # tokens.css, global.css, workspace.css, menus.css
+    e2e/                 # 35 Chromium scenarios; snapshot API fixtures, no Yahoo/AWS calls
     public/icons/        # PWA icons (192 / 512 / maskable / apple-touch), generated from the brand mark
   infra/                 # AWS CDK v2 (Python), single stack
     stacks/              # CloudFront -> ALB -> ECS Fargate + DynamoDB
@@ -159,13 +160,13 @@ stock-monitoring/
 ## Testing
 
 ```bash
-# Run all tests (backend + frontend) — 511 pytest + 548 vitest
+# Run all tests (backend + frontend) — 549 pytest + 625 vitest
 make test
 
-# Backend only (pytest, 511 tests)
+# Backend only (pytest, 549 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 548 tests) + type check + lint
+# Frontend only (vitest, 625 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days
@@ -230,6 +231,7 @@ stock-monitoring은 Yahoo Finance 데이터를 기반으로 한 실시간 주식
 ## 주요 기능
 
 - **시장 탐색 도구** — 상단의 미국/한국/관심 선택을 URL에 보존하고, 보합을 포함한 추적 종목 요약과 상세로 연결되는 순위 목록을 제공합니다. 한글·초성·영문 검색, 섹터·등락 필터, 결측값을 마지막에 두는 정렬, 화면 순서 그대로의 CSV 내보내기, 표 밀도 저장을 지원합니다. 모바일의 “전체 열” 버튼으로 모든 컬럼과 정렬에 접근할 수 있습니다.
+- **탐색 메뉴 (ADR-006)** — 조건 10개로 종목을 고르는 종목 찾기, 두 시장의 종목을 네 개까지 0% 기준으로 겹쳐 보는 비교, 자산 58개(지수, 환율, 국채 금리, 원자재, 가상자산, ETF)의 글로벌, 실적 예정일과 미국·한국 경제지표를 한국 시각으로 보여 주는 캘린더, 브라우저에만 저장하는 포트폴리오를 제공합니다. 다섯 화면 모두 AI를 호출하지 않습니다.
 - **갱신 실패에서 복구** — 마지막 데이터를 유지하면서 재시도를 제공하고, 관심 목록의 두 시장을 모두 45초마다 갱신합니다. 일부 시장만 도착한 상태, 조회 실패, 빈 결과를 구분하며 GET 요청은 30초 제한시간과 취소를 지원합니다. 스트립·뉴스·상태 바 시각은 KST로 통일했습니다.
 
 - **실시간 시장 워크스페이스** — 미국(S&P 500, NASDAQ, DOW)·한국(KOSPI, KOSDAQ) 지수, 추적 종목 200개(미국 100 + 한국 100), 경제 지표 11종(원유·금속·환율·미 10년물·BTC/ETH)을 장 운영 시간 인지 스케줄(시세 45초 / 뉴스 120초)로 갱신; 지표 크롤이 흐르는 상단 마켓 스트립, MACRO 패널, 섹터 등락 막대, 미국 / 한국 / ★관심 스코프 탭이 있는 시세 표
@@ -338,15 +340,15 @@ stock-monitoring/
       services/          # Yahoo Finance 데이터, 차트, 재무지표, 뉴스, 시뮬레이션, 요약, Bedrock AI
       cache/             # 계층형 캐시 (인메모리 L1 + DynamoDB L2 + single-flight 오케스트레이션)
       core/              # 설정(심볼 유니버스·한글 종목명·TTL·env), 스케줄러, 장 운영 시간
-    tests/               # pytest 테스트 (511)
+    tests/               # pytest 테스트 (549)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API 클라이언트, react-query 훅, SSE AI 스트림 훅, 타입
       components/        # common / market / stock 컴포넌트 (차트 지표 계산은 stock/ 안)
       lib/               # format, clock, 검색(+한글 초성), 뉴스 필터, localStorage 스토어(관심 종목·알림·패널), 온라인 상태(오프라인 배지), SSE 파서
-      pages/             # Dashboard, StockDetail, ArticleAnalysis + ArticleStart form
-      styles/            # tokens.css(디자인 토큰, 다크/라이트), global.css
-    e2e/                 # 18 Chromium scenarios; snapshot API fixtures, no Yahoo/AWS calls
+      pages/             # Dashboard, StockDetail, Screener, Compare, GlobalMarkets, Calendar, Portfolio, ArticleAnalysis + ArticleStart form
+      styles/            # tokens.css(디자인 토큰, 다크/라이트), global.css, workspace.css, menus.css
+    e2e/                 # 35 Chromium scenarios; snapshot API fixtures, no Yahoo/AWS calls
     public/icons/        # PWA 아이콘 (192 / 512 / maskable / apple-touch), 브랜드 마크로 생성
   infra/                 # AWS CDK v2 (Python), 단일 스택
     stacks/              # CloudFront -> ALB -> ECS Fargate + DynamoDB
@@ -361,13 +363,13 @@ stock-monitoring/
 ## 테스트
 
 ```bash
-# Run all tests (backend + frontend) — 511 pytest + 548 vitest
+# Run all tests (backend + frontend) — 549 pytest + 625 vitest
 make test
 
-# Backend only (pytest, 511 tests)
+# Backend only (pytest, 549 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 548 tests) + type check + lint
+# Frontend only (vitest, 625 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days

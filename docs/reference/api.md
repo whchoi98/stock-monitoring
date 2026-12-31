@@ -15,6 +15,7 @@ The FastAPI layer serves everything under `/api/*` and falls back to the SPA (`i
 | App factory | `backend/app/main.py` | Router registration, lifespan (swap `NullL2`→`DynamoCache`, start scheduler), SPA static serving (`/api` 404s are never rewritten to `index.html`; neither are missing `/assets/*`, `/icons/*` or root files such as `sw.js` — a real 404 keeps the PWA worker and CloudFront from caching HTML under an asset URL during a rolling deploy) |
 | Health route | `backend/app/api/health.py` | `GET /api/health` — liveness only, always 200, no external calls; reports per-source status (yahoo/rss/bedrock) + pre-warmed cache ages |
 | Market routes | `backend/app/api/market.py` | `GET /api/market/overview`, `GET /api/market/quotes?market=us\|kr`, news feed; payload builders reused by the scheduler. `overview_payload` returns a `Partial` whenever a piece falls short (`coverage_shortfall`: full coverage for quotes, a 60% floor for the additive indices/indicators), so the outer `cached()` cannot re-mark yahoo `ok` over a short table |
+| Exploration routes | `backend/app/api/insights.py` | `GET /api/market/metrics?market=us\|kr` (52-week range, averages, dividend, rating, earnings date), `GET /api/market/global` (58 assets), `GET /api/market/calendar` (US/KR releases, one week back and three ahead). Fetched on demand, never pre-warmed; a short batch is a `Partial` ([ADR-006](../decisions/ADR-006-exploration-menus.md)) |
 | Stock routes | `backend/app/api/stocks.py` | `GET /api/stocks/{symbol}` (+ `/chart?period=`, `/news`, `/orderbook`, `/investors`); price overlay; simulated data flagged |
 | AI routes | `backend/app/api/ai.py` | `POST /api/ai/stocks/{symbol}` (optional JSON body `{"question": "…"}`, 1–200 chars after normalisation; 422 otherwise), `POST /api/ai/articles` — the only `text/event-stream` responses (`phase` → `delta`* → `final`; §3), cost defense in [agent-llm.md](agent-llm.md) |
 | Shared deps | `backend/app/api/deps.py` | `get_state`, `resolve_symbol` (universe gate, 404 outside US 100 + KR 100), cache key builders, `cached()` wrapper (503 + source degraded on failure; a fetcher returning `Partial` is cached and served but still degrades the source) |
@@ -32,6 +33,8 @@ The FastAPI layer serves everything under `/api/*` and falls back to the SPA (`i
 - **Fixed error strings only** (`app_not_ready`, `rate_limited`, `ai_unavailable`, `ai_failed`, `article_unavailable`): exception text may carry an AWS account/ARN/model id and goes to server logs only.
 - **Simulated data is always labeled**: `/orderbook` and `/investors` are derived (seeded from the live price / daily candles) and always return `"simulated": true`.
 - **No silent failures**: every failure path logs single-line JSON and flips the source status that `/api/health` reports.
+- **One number per asset**: `/global` replaces the value and change of any asset that is also on the market strip with the strip's own (`with_strip_values`, L1 read only), so one screen never shows two prices for it. The cached list is not mutated.
+- **Yahoo's gaps stay `null`**: Korean stocks have no PER or PBR in the batch, and a 52-week low of 0 means unknown. `dividend_yield` annualises the last dividend, so a special dividend inflates it.
 
 #### The AI routes are streams, not envelopes
 - **`text/event-stream`, `phase` → `delta`* → `final`**: both AI routes stream. The first `phase` leaves immediately and every delta resets the CloudFront/ALB idle counters, which is what removed the wall-clock ceiling a long analysis used to hit. A `final` is emitted on **every** path, so a client that never sees one knows the stream was lost.
@@ -66,6 +69,7 @@ FastAPI 계층은 `/api/*` 전체를 서빙하고, API가 아닌 GET/HEAD 경로
 | 앱 팩토리 | `backend/app/main.py` | 라우터 등록, lifespan(`NullL2`→`DynamoCache` 교체, 스케줄러 기동), SPA 정적 서빙 (`/api` 404는 절대 `index.html`로 바꾸지 않음. 없는 `/assets/*`·`/icons/*`·`sw.js` 같은 루트 파일도 진짜 404 — 롤링 배포 중 PWA 워커·CloudFront가 자산 URL 아래 HTML을 캐시하지 못하게) |
 | 헬스 라우트 | `backend/app/api/health.py` | `GET /api/health` — 생존 판정 전용, 항상 200, 외부 호출 없음. 소스별 상태(yahoo/rss/bedrock) + 선제 갱신 캐시 age 보고 |
 | 시장 라우트 | `backend/app/api/market.py` | `GET /api/market/overview`, `GET /api/market/quotes?market=us\|kr`, 뉴스 피드. 페이로드 빌더를 스케줄러가 재사용. 조각 중 하나라도 결손이면 `overview_payload`가 `Partial`을 반환한다(`coverage_shortfall` — 시세는 전량, 추가 행인 지수·지표는 60% 하한) → 바깥쪽 `cached()`가 짧은 테이블 위에 yahoo `ok`를 덮어쓰지 못한다 |
+| 탐색 라우트 | `backend/app/api/insights.py` | `GET /api/market/metrics?market=us\|kr`(52주 범위, 이동평균, 배당, 의견, 실적 예정일), `GET /api/market/global`(자산 58개), `GET /api/market/calendar`(미국·한국 발표 일정, 지난 1주와 앞으로 3주). 화면이 요청할 때만 조회하고 선제 갱신하지 않으며 일부만 받으면 `Partial`이다 ([ADR-006](../decisions/ADR-006-exploration-menus.md)) |
 | 종목 라우트 | `backend/app/api/stocks.py` | `GET /api/stocks/{symbol}` (+ `/chart?period=`, `/news`, `/orderbook`, `/investors`). 가격 오버레이, 시뮬레이션 표시 |
 | AI 라우트 | `backend/app/api/ai.py` | `POST /api/ai/stocks/{symbol}`(선택 JSON 본문 `{"question": "…"}`, 정규화 후 1~200자, 아니면 422), `POST /api/ai/articles` — 유일한 `text/event-stream` 응답(`phase` → `delta`* → `final`, §3). 비용 방어 상세는 [agent-llm.md](agent-llm.md) |
 | 공용 의존성 | `backend/app/api/deps.py` | `get_state`, `resolve_symbol`(유니버스 게이트 — US 100 + KR 100 밖은 404), 캐시 키 빌더, `cached()` 래퍼(실패 시 503 + 소스 degraded. fetcher가 `Partial`을 반환하면 값은 캐시·서빙하되 소스는 degraded) |
@@ -83,6 +87,8 @@ FastAPI 계층은 `/api/*` 전체를 서빙하고, API가 아닌 GET/HEAD 경로
 - **오류 본문은 고정 문구만** (`app_not_ready`, `rate_limited`, `ai_unavailable`, `ai_failed`, `article_unavailable`): 예외 문자열에는 AWS 계정/ARN/모델 ID가 섞일 수 있어 서버 로그에만 남긴다.
 - **시뮬레이션 데이터는 항상 표시**: `/orderbook`·`/investors`는 파생 데이터(현재가 시드 / 일봉 기반)이며 항상 `"simulated": true`를 반환.
 - **조용한 실패 금지**: 모든 실패 경로는 단일 라인 JSON 로그 + `/api/health`가 보고하는 소스 상태 반영.
+- **자산마다 숫자는 하나**: `/global`은 상단 스트립에도 있는 자산의 값과 등락을 스트립의 값으로 바꾼다(`with_strip_values`, L1만 읽음). 한 화면에 같은 자산의 가격이 두 개 보이지 않으며 캐시된 목록은 바꾸지 않는다.
+- **Yahoo가 주지 않는 값은 `null`**: 한국 종목은 배치에 PER과 PBR이 없고 52주 최저가 0은 모른다는 뜻이다. `dividend_yield`는 마지막 배당의 연 환산이라 특별배당이 있으면 부풀려진다.
 
 #### AI 라우트는 envelope이 아니라 스트림이다
 - **`text/event-stream`, `phase` → `delta`* → `final`**: 두 AI 라우트는 스트리밍이다. 첫 `phase`가 즉시 나가고 델타마다 CloudFront/ALB idle 카운터가 리셋되므로, 긴 분석이 걸리던 wall-clock 제약이 사라졌다. `final`은 **모든** 경로에서 emit되므로 그것을 못 본 클라이언트는 스트림이 유실됐다고 판단할 수 있다.

@@ -38,6 +38,7 @@
 
 ### Query Layer
 - **backend/app/api/market.py** -- `/api/market/overview|quotes|news`; payload builders are shared with the scheduler so both produce identical shapes.
+- **backend/app/api/insights.py** -- `/api/market/metrics|global|calendar`: data for the exploration menus, fetched only while a screen asks (ADR-006). The scheduler does not touch it, so the TTL is the freshness.
 - **backend/app/api/stocks.py** -- `/api/stocks/{symbol}` detail/chart/news/orderbook/investors, including the live-price overlay (quotes cache overwrites the 12 h detail cache's price fields at request time).
 - **backend/app/api/ai.py** -- `/api/ai/stocks/{symbol}` and `/api/ai/articles` with the three-way cost defense (rate limit → result cache → global concurrency cap). Both routes answer `text/event-stream` (`phase` → `delta`* → `final`, a `final` on every path; only 429/422/404 stay plain JSON before the stream). `POST /api/ai/stocks/{symbol}` takes an optional `{"question"}` body (≤ 200 chars, normalised and fenced in the prompt) cached under `ai:stock:{symbol}:q:{sha256[:16]}`.
 - **backend/app/api/deps.py** -- symbol-universe validation (404 outside US 100 + KR 100, which keeps cache key/lock maps finite), fixed cache keys, and the `cached()` wrapper that maps total failure to 503 and updates per-source status.
@@ -46,6 +47,7 @@
 ### Presentation Layer
 - **frontend/** -- React 19, React Router 7.18.8 and strict TypeScript (Vite 8). Dashboard owns URL-backed US/KR/watch scope; StockDetail combines quotes, charts and research; ArticleAnalysis opens `ArticleStart` when no usable URL is supplied.
 - **Market workbench** -- `quoteFilter`/`quoteCsv` derive one searched, sector/movement-filtered and sorted row list for rendering/export. `marketSummary` computes breadth including unchanged stocks from the same quotes. Browser stores retain watchlists, price alerts, panel collapse and density; mobile full-column mode preserves every field and sorter.
+- **Exploration menus** -- `/screener`, `/compare`, `/global`, `/calendar` and `/portfolio` combine the shared quotes with stock metrics, global assets and economic releases. Values relative to the price are computed in the browser, holdings stay in `localStorage`, and none of the screens calls the AI.
 - **Read lifecycle** -- TanStack Query owns shared server keys. GETs carry a 30-second per-attempt deadline and cancellation. Usable cached data survives refresh failure with `DataNotice`; initial failure, pending markets and empty results stay distinct. Watch mode and pending price alerts explicitly poll both markets, including on article pages.
 - **Charts, research and PWA** -- lightweight-charts supports 1W–5Y, MA/Bollinger/reference lines and synced VOL/RSI/MACD panes. SSE research supports free-form questions and explicit article submission. PWA caching owns the app shell only; API requests remain network-backed and updates require the refresh prompt. Strip/news/footer clocks use KST.
 - **backend/static/** -- the `vite build --outDir ../backend/static` output, served by FastAPI `StaticFiles` with an SPA fallback (non-API GET 404 → `index.html`).
@@ -196,7 +198,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 
 - **Verified deployment (v0.2.0, 2026-12-27):** existing `StockMonitoringStack`, task revision 16, one healthy app task; Router 7.18.8, 1,039 automated tests, 4 moderate npm audit findings in the build tools, and live API and header checks. [Deployment record](deployments/2026-12-27-v0.2.0.md).
 - **Build boundary:** generated frontend output, browser reports, fixtures, screenshots and local artifacts are excluded from the Docker context. Deploy the reviewed cloud assembly to preserve the validated image inputs.
-- **CI:** backend pytest plus frontend strict type checks, lint, Vitest and 25 Chromium scenarios; browser artifacts retained for seven days.
+- **CI:** backend pytest plus frontend strict type checks, lint, Vitest and 35 Chromium scenarios; browser artifacts retained for seven days.
 
 - Deployment: `cd infra && .venv/bin/cdk deploy --require-approval never` (~4 min), then `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` — the step-by-step walkthrough lives in [docs/onboarding.md](onboarding.md).
 - Incident response: start from `GET /api/health` (source status + cache age) and the two CloudWatch alarms. The only incident runbook written so far is [docs/runbooks/quotes-cache-poisoning.md](runbooks/quotes-cache-poisoning.md) (blank stock table = a fresh empty quotes cache entry).
@@ -237,6 +239,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 
 ### Query Layer (조회 계층)
 - **backend/app/api/market.py** -- `/api/market/overview|quotes|news`. 페이로드 빌더를 스케줄러와 공유하므로 두 경로의 응답 형태가 항상 같다.
+- **backend/app/api/insights.py** -- `/api/market/metrics|global|calendar`. 탐색 메뉴용 데이터를 화면이 요청할 때만 조회한다(ADR-006). 스케줄러가 갱신하지 않으므로 TTL이 신선도다.
 - **backend/app/api/stocks.py** -- `/api/stocks/{symbol}` 상세/차트/뉴스/호가/수급 + 가격 오버레이(요청 시점에 quotes 캐시가 12시간 detail 캐시의 가격 필드를 덮어쓴다).
 - **backend/app/api/ai.py** -- `/api/ai/stocks/{symbol}`, `/api/ai/articles`. 3중 비용 방어(레이트리밋 → 결과 캐시 → 전역 동시 실행 제한). 두 라우트는 `text/event-stream`(`phase` → `delta`* → `final`, 어느 경로든 `final` 보장; 429/422/404만 스트림 전 JSON)으로 응답하고, 종목 라우트는 선택 본문 `{"question"}`(200자 이하, 정규화·프롬프트 울타리)을 받아 `ai:stock:{symbol}:q:{sha256[:16]}` 키로 캐시한다.
 - **backend/app/api/deps.py** -- 심볼 유니버스 검증(미국 100 + 한국 100 밖은 404 — 캐시 키/락 맵을 유한하게 유지), 고정 캐시 키, 전체 실패를 503으로 매핑하고 소스 상태를 갱신하는 `cached()` 래퍼.
@@ -245,6 +248,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 ### Presentation Layer (표현 계층)
 - **frontend/** -- React 19·React Router 7.18.8·strict TypeScript(Vite 8). Dashboard가 URL 기반 미국/한국/관심 선택을 소유하고, StockDetail이 시세·차트·리서치를 결합하며, ArticleAnalysis는 사용 가능한 URL이 없으면 `ArticleStart`를 연다.
 - **시장 탐색 도구** -- `quoteFilter`/`quoteCsv`가 검색·섹터·등락·정렬을 적용한 같은 행 목록으로 화면과 CSV를 만든다. `marketSummary`는 표와 같은 시세로 보합 포함 집계를 계산한다. 관심·알림·패널 접힘·밀도는 브라우저에 저장하며 모바일 전체 열 보기로 모든 데이터·정렬에 접근한다.
+- **탐색 메뉴** -- `/screener`, `/compare`, `/global`, `/calendar`, `/portfolio`가 공유 시세에 종목 지표, 글로벌 자산, 경제지표 일정을 결합한다. 가격과 비교하는 값은 브라우저에서 계산하고 보유 종목은 `localStorage`에만 두며 AI를 호출하지 않는다.
 - **조회 수명** -- TanStack Query의 공유 키를 사용하며 GET에 요청별 30초 제한·취소를 적용한다. 갱신 실패에도 기존 데이터와 `DataNotice`를 유지하고 초기 실패·다른 시장 대기·빈 결과를 구분한다. 관심 목록과 대기 가격 알림은 기사 화면에서도 양 시장을 명시적으로 폴링한다.
 - **차트·리서치·PWA** -- 1W~5Y 차트, MA·볼린저·기준선, 동기 VOL·RSI·MACD 패널과 SSE 자유 질문·기사 분석을 지원한다. PWA는 앱 셸만 캐시하고 API는 네트워크로 요청하며 새 버전은 사용자 새로고침으로 적용한다. 스트립·뉴스·상태 바 시각은 KST다.
 - **backend/static/** -- `vite build --outDir ../backend/static` 산출물. FastAPI `StaticFiles`가 서빙하며 SPA fallback(비-API GET 404 → `index.html`)을 갖는다.

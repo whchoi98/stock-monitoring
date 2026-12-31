@@ -5,13 +5,14 @@ Yahoo Finance(yfinance) 시세·차트·재무·뉴스 + Bedrock AI 분석 API. 
 FastAPI app serving market data, news, and Bedrock AI analysis; also serves the SPA build.
 
 ## 레이어링 / Layering (api → services → cache)
-- `app/api/` — 라우터(ai, health, market, stocks) + `deps.py`, `ratelimit.py`. 라우터는 yfinance를 직접 호출하지 않는다.
-- `app/services/` — market_data, charts, fundamentals, news, bedrock_ai, simulation, summary. yfinance 함수는 전부 동기이므로 호출부에서 `asyncio.to_thread`로 감싼다.
+- `app/api/` — 라우터(ai, health, insights, market, stocks) + `deps.py`, `ratelimit.py`. 라우터는 yfinance를 직접 호출하지 않는다.
+- `app/services/` — market_data, charts, fundamentals, news, bedrock_ai, simulation, summary, stock_metrics, global_markets, economic_calendar. yfinance 함수는 전부 동기이므로 호출부에서 `asyncio.to_thread`로 감싼다.
 - `app/cache/` — `memory.py`(L1) / `dynamo.py`(L2, TTL) / `tiered.py`(오케스트레이션).
 - `app/core/` — config, scheduler(백그라운드 갱신 루프), market_hours. `app/state.py`의 `AppState`가 `app.state.ctx`로 주입된다.
 
 ## 핵심 규칙 / Key Rules
 - **100+100 시세 / Expanded universe**: 시장당 단일 Yahoo quote HTTP 배치를 먼저 사용한다. 누락 종목만 기존 20초 요청 발행 예산 안에서 순차 history 폴백하며 60% 커버리지 하한을 유지한다. yfinance 1.5.2 인증 어댑터를 검증·고정했다. 배치 시총이 있으면 별도 조회하지 않는다. / Batch quotes/caps first, bounded serial fallback, no history concurrency.
+- **탐색 데이터는 요청할 때만 / Exploration data on demand (ADR-006)**: `api/insights.py`의 `/metrics`·`/global`·`/calendar`는 스케줄러가 갱신하지 않는다. TTL(`METRICS_TTL` 10분, `GLOBAL_TTL` 2분, `CALENDAR_TTL` 1시간)이 신선도이며 프론트 `lib/freshness.ts`와 테스트로 비교한다. 가격 대비 값은 화면이 실시간 시세로 계산하고, 스트립에도 있는 자산은 `with_strip_values`가 스트립 값으로 맞춘다. `dividendYield`는 마지막 배당의 연 환산이라 특별배당 뒤에 부풀려진다. / Never pre-warmed; the TTL is the freshness, strip values win, and the yield annualises the last dividend.
 - **지표 조회 기간 / Indicator window**: `1mo`를 먼저 조회하고 빈 심볼만 순회가 끝난 뒤 `5d`로 한 번 더 조회한다(같은 5초 예산). 5d를 먼저 물으면 원자재 선물이 매번 두 번 조회되어 콜드 스타트에서 예산을 넘긴다. / Ask `1mo` first, then `5d` once for empty symbols after the pass.
 - **pandas 고정 / pandas pin**: `requirements.txt`의 `pandas`는 yfinance와 함께 올린다. 고정하지 않으면 이미지가 테스트하지 않은 버전을 설치한다. / Bump `pandas` together with yfinance.
 - **기존 심볼 / Legacy symbols**: `config.LEGACY_SYMBOL_ALIASES`의 5개만 `deps.resolve_symbol`에서 키 생성 전에 정규화한다. `detail_view`는 오래된 상세 캐시에도 최신 설정의 회사명·한글명·업종을 적용한다. / Explicit aliases and current catalog metadata over warm caches.
@@ -49,7 +50,7 @@ FastAPI app serving market data, news, and Bedrock AI analysis; also serves the 
 
 ## 명령 / Commands
 ```bash
-cd backend && .venv/bin/pytest -q   # 테스트 (511개, 오프라인)
+cd backend && .venv/bin/pytest -q   # 테스트 (549개, 오프라인)
 make run                             # 로컬 실행 (repo 루트, :8000)
 ```
 

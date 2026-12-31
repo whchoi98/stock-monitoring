@@ -120,6 +120,39 @@ Quotes for one market's configured 100-symbol universe. Responses can contain fe
 
 **Caching**: key `quotes:{market}`, stored TTL 24 h; pre-warmed every **45 s** open / **600 s** closed. `market_cap` refreshes on its own 600 s window.
 
+#### Get stock metrics
+```
+GET /api/market/metrics?market=us
+```
+
+Slow-moving values for one market's stocks, used by the screener, the comparison and the calendar. `market` is `us` or `kr`; anything else → `422`.
+
+**Response** `200 OK` — envelope; `data` is an array of `symbol`, `week52_high`, `week52_low`, `ma50`, `ma200`, `avg_volume` (three months), `pe_ratio`, `forward_pe`, `pbr`, `dividend_yield` (percent), `analyst_rating` (1 strong buy to 5 sell), `earnings_at` (ISO 8601 UTC) and `earnings_estimated`. A value Yahoo omits is `null`; Korean stocks have no PER or PBR. `dividend_yield` annualises the last dividend, so a special dividend inflates it.
+
+**Caching**: key `metrics:{market}`, TTL 10 min, fetched on demand.
+
+#### Get global assets
+```
+GET /api/market/global
+```
+
+World indices, currencies, US Treasury yields, commodities, crypto and ETFs: 58 assets.
+
+**Response** `200 OK` — envelope; `data` is an array of `symbol`, `name`, `group` (`americas` `asia` `europe` `fx` `rates` `commodity` `crypto` `etf_us` `etf_kr`), `unit` (`""`, `USD`, `KRW`, `%`), `value`, `change`, `change_pct`, `week52_high`, `week52_low`. An asset that is also on the market strip carries the strip's value.
+
+**Caching**: key `global`, TTL 2 min, fetched on demand.
+
+#### Get economic calendar
+```
+GET /api/market/calendar
+```
+
+US and Korean economic releases from one week ago to three weeks ahead, in time order.
+
+**Response** `200 OK` — envelope; `data` is an array of `name`, `name_ko` (major releases only), `country` (`US`, `KR`), `at` (ISO 8601 UTC), `period`, `unit`, `actual`, `expected`, `previous`, `major`, `unconfirmed` (Yahoo lists the release on several days). `unit` is empty when it is not known for certain.
+
+**Caching**: key `calendar:economic`, TTL 1 h, fetched on demand.
+
 #### Get news feed
 ```
 GET /api/market/news
@@ -425,6 +458,39 @@ GET /api/market/quotes?market=us
 **응답** `200 OK` — envelope; `data`는 시세 객체 배열 (`symbol`, `name`, `name_ko`, `price`, `change`, `change_pct`, `volume`, `market_cap`, `sector`, …). `name_ko`는 `config.STOCK_NAMES_KO`의 한글 종목명이다(관용 표기에 한글 음절이 없으면 `null` — 예: KT, LG).
 
 **캐싱**: 키 `quotes:{market}`, 저장 TTL 24시간; **45초**(장중) / **600초**(휴장) 주기 선제 갱신. `market_cap`은 별도 600초 창에서 갱신된다.
+
+#### 종목 지표 조회
+```
+GET /api/market/metrics?market=us
+```
+
+한 시장 종목의 느리게 변하는 값. 종목 찾기, 비교, 캘린더가 쓴다. `market`은 `us` 또는 `kr`이며 그 외 값은 `422`다.
+
+**응답** `200 OK` — envelope; `data`는 `symbol`, `week52_high`, `week52_low`, `ma50`, `ma200`, `avg_volume`(3개월), `pe_ratio`, `forward_pe`, `pbr`, `dividend_yield`(퍼센트), `analyst_rating`(1 적극 매수부터 5 매도), `earnings_at`(ISO 8601 UTC), `earnings_estimated`의 배열이다. Yahoo가 주지 않는 값은 `null`이고 한국 종목에는 PER과 PBR이 없다. `dividend_yield`는 마지막 배당의 연 환산이라 특별배당이 있으면 부풀려진다.
+
+**캐싱**: 키 `metrics:{market}`, TTL 10분, 요청할 때만 조회한다.
+
+#### 글로벌 자산 조회
+```
+GET /api/market/global
+```
+
+세계 지수, 환율, 미국 국채 금리, 원자재, 가상자산, ETF 58개.
+
+**응답** `200 OK` — envelope; `data`는 `symbol`, `name`, `group`(`americas` `asia` `europe` `fx` `rates` `commodity` `crypto` `etf_us` `etf_kr`), `unit`(`""`, `USD`, `KRW`, `%`), `value`, `change`, `change_pct`, `week52_high`, `week52_low`의 배열이다. 상단 스트립에도 있는 자산은 스트립의 값을 쓴다.
+
+**캐싱**: 키 `global`, TTL 2분, 요청할 때만 조회한다.
+
+#### 경제지표 일정 조회
+```
+GET /api/market/calendar
+```
+
+지난 1주부터 앞으로 3주까지의 미국, 한국 경제지표 발표 일정. 시간순이다.
+
+**응답** `200 OK` — envelope; `data`는 `name`, `name_ko`(주요 지표만), `country`(`US`, `KR`), `at`(ISO 8601 UTC), `period`, `unit`, `actual`, `expected`, `previous`, `major`, `unconfirmed`(Yahoo가 여러 날에 올린 일정)의 배열이다. 단위를 확실히 알 수 없으면 `unit`은 비어 있다.
+
+**캐싱**: 키 `calendar:economic`, TTL 1시간, 요청할 때만 조회한다.
 
 #### 뉴스 피드 조회
 ```

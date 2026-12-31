@@ -6,5 +6,6 @@
 - Browser tests must not call Yahoo, Bedrock or other production APIs. Live deployment checks are recorded separately under `docs/deployments/`. / 운영 호출과 회귀 테스트를 분리한다.
 - Keep coverage for URL scopes, filtering/export, local preferences, failures/offline recovery, IME, chart controls, article input and mobile full-column access. / 기존 검증 흐름을 유지한다.
 - Assert 100 rows and 101 CSV lines per market, access to the last added company, and legacy Korean bookmark/watchlist/alert compatibility without duplicate firing. / 시장별 100행·CSV 101줄, 신규 종목 접근, 기존 관심·알림 보존을 확인한다.
+- `menus.spec.ts` covers the exploration menus with `fixtures/insights.json`, a live snapshot of 2026-12-31 whose dates `fixtures.ts` shifts to the pinned clock. It also asserts that no menu calls the AI and that holdings never leave the browser. / 탐색 메뉴 검증. 스냅샷 날짜는 고정 시계에 맞춰 옮긴다.
 - API responses and UI clocks are controlled so the tests remain repeatable. Wait for observable UI state and resize completion instead of arbitrary sleeps. / 관측 가능한 상태를 기다린다.
 - `test-results/` and `playwright-report/` are ignored locally and retained by CI; they do not belong in the production image. / 검증 산출물을 배포 이미지에 포함하지 않는다.
