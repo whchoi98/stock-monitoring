@@ -230,7 +230,7 @@ async def get_overview(state: AppState = Depends(deps.get_state)) -> dict:
 
 @router.get("/quotes")
 async def get_quotes(market: Market, state: AppState = Depends(deps.get_state)) -> dict:
-    """한 시장의 100종목 시세 테이블 / One market's 100-symbol quote table."""
+    """한 시장의 전 종목 시세 테이블 / One market's quote table for every listed symbol."""
     data, as_of = await cached_quotes(state, market)
     return envelope(data, deps.market_open_now(market), as_of)
 

@@ -4,6 +4,7 @@ Market data service tests - yfinance is monkeypatched, so no real network calls 
 """
 import json
 import logging
+import math
 
 import pandas as pd
 import pytest
@@ -658,7 +659,7 @@ def test_fetch_quotes_returns_a_partial_result_at_the_coverage_floor(monkeypatch
     커버리지가 하한(60%)이면 부분 결과를 반환하고 누락 수를 경고한다.
     At the coverage floor (60%) a partial result is returned, with the missing count warned.
     """
-    floor = int(len(config.US_STOCKS) * market_data.QUOTE_MIN_COVERAGE)  # 30/50 = 60%
+    floor = math.ceil(len(config.US_STOCKS) * market_data.QUOTE_MIN_COVERAGE)
     alive = set(config.US_STOCKS[:floor])
 
     monkeypatch.setattr(market_data.yf, "download", _partial_download(alive))
@@ -673,11 +674,11 @@ def test_fetch_quotes_returns_a_partial_result_at_the_coverage_floor(monkeypatch
 
 def test_fetch_quotes_raises_just_below_the_coverage_floor(monkeypatch, caplog):
     """
-    하한 미달(29/50 = 58%)은 예외다 — 심하게 빈 결과가 마지막 정상 시세를 밀어내지 못하게 한다.
-    Just below the floor (29/50 = 58%) raises, so a severely partial result cannot evict the last
+    하한에서 한 종목만 모자라도 예외다 — 심하게 빈 결과가 마지막 정상 시세를 밀어내지 못하게 한다.
+    One symbol below the floor raises, so a severely partial result cannot evict the last
     good quotes from the cache.
     """
-    floor = int(len(config.US_STOCKS) * market_data.QUOTE_MIN_COVERAGE)
+    floor = math.ceil(len(config.US_STOCKS) * market_data.QUOTE_MIN_COVERAGE)
     alive = set(config.US_STOCKS[:floor - 1])
 
     monkeypatch.setattr(market_data.yf, "download", _partial_download(alive))

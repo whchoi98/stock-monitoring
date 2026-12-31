@@ -33,6 +33,9 @@ logger = logging.getLogger(__name__)
 
 # 기간수익률: 비교 기준이 되는 거래일(봉) 수 / Period returns: trading rows to look back
 RETURN_ROWS = {"1w": 5, "1m": 21, "3m": 63, "1y": 250}
+# 기간의 이만큼은 이력이 있어야 수익률을 낸다. 한국의 1년은 약 245봉이라 250봉을 그대로 요구하면 값이 모두 사라진다
+# The share of a period the history must cover. A Korean year has about 245 bars, so demanding all 250 would drop every value
+RETURN_COVERAGE = 0.9
 
 # 평균 거래량 계산 구간(봉) / Bars used for the average volume
 AVG_VOLUME_BARS = 10
@@ -247,8 +250,10 @@ def _period_returns(closes: list) -> dict:
     """
     기간수익률(%) 계산 - 마지막 종가 vs N봉 전 종가 / Period returns (%): last close vs the close N bars back.
 
-    history가 N봉보다 짧으면 사용 가능한 가장 오래된 종가로 클램프한다.
-    When the history is shorter than N bars, the lookback clamps to the oldest available close.
+    N봉에서 며칠 모자라면 가장 오래된 종가를 쓰고, `RETURN_COVERAGE`에 못 미치면 None이다 - 상장 6주 된 종목의
+    상장 후 수익률을 1년 수익률로 보여 주지 않는다.
+    A few bars short of N uses the oldest close; below `RETURN_COVERAGE` the value is None, so a stock listed six weeks
+    ago never shows its return since listing as a one-year return.
     """
     out: dict = {period: None for period in RETURN_ROWS}
     if len(closes) < 2:
@@ -257,6 +262,8 @@ def _period_returns(closes: list) -> dict:
     last = closes[-1]
     for period, rows in RETURN_ROWS.items():
         offset = min(rows, len(closes) - 1)
+        if offset < rows * RETURN_COVERAGE:
+            continue
         base = closes[-1 - offset]
         out[period] = ((last - base) / base * 100) if base else None
     return out

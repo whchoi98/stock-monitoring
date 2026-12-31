@@ -367,17 +367,25 @@ def test_fetch_detail_period_returns(monkeypatch):
     assert fundamentals.RETURN_ROWS == {"1w": 5, "1m": 21, "3m": 63, "1y": 250}
 
 
-def test_fetch_detail_period_returns_clamped_to_available_history(monkeypatch):
-    """history가 짧으면 가장 오래된 종가로 클램프 / Short history clamps to the oldest available close."""
-    closes = [100.0 + i for i in range(10)]   # 100..109 -> 9 bars back at most
+def test_fetch_detail_one_year_return_covers_a_market_with_more_holidays(monkeypatch):
+    """한국은 1년이 245봉 안팎이다 - 며칠 모자라면 가장 오래된 종가를 쓴다 / A Korean year is about 245 bars, so a few missing days use the oldest close."""
+    closes = [100.0 + i for i in range(245)]
     _patch_ticker(monkeypatch, frame=_history_frame(closes))
 
     returns = fundamentals.fetch_detail("AAPL").returns
-    oldest_pct = (closes[-1] - closes[0]) / closes[0] * 100
+    assert returns["1y"] == pytest.approx((closes[-1] - closes[0]) / closes[0] * 100)
+
+
+def test_fetch_detail_returns_longer_than_the_listing_are_none(monkeypatch):
+    """상장 6주 된 종목의 1년 수익률은 없다 - 상장 후 수익률을 1년이라고 보여 주지 않는다 / Six weeks after listing there is no one-year return to show."""
+    closes = [100.0 + i for i in range(29)]
+    _patch_ticker(monkeypatch, frame=_history_frame(closes))
+
+    returns = fundamentals.fetch_detail("AAPL").returns
     assert returns["1w"] == pytest.approx((closes[-1] - closes[-6]) / closes[-6] * 100)
-    assert returns["1m"] == pytest.approx(oldest_pct)
-    assert returns["3m"] == pytest.approx(oldest_pct)
-    assert returns["1y"] == pytest.approx(oldest_pct)
+    assert returns["1m"] == pytest.approx((closes[-1] - closes[-22]) / closes[-22] * 100)
+    assert returns["3m"] is None
+    assert returns["1y"] is None
 
 
 def test_fetch_detail_period_returns_none_with_single_bar(monkeypatch):
@@ -390,7 +398,7 @@ def test_fetch_detail_period_returns_none_with_single_bar(monkeypatch):
 
 def test_fetch_detail_skips_nan_closes_in_history(monkeypatch):
     """NaN 종가 행은 수익률 계산에서 제외 / NaN close rows are dropped before computing returns."""
-    closes = [100.0, float("nan"), 110.0]
+    closes = [100.0, float("nan"), 101.0, 102.0, 103.0, 104.0, 110.0]   # 유효한 5봉 전은 100 / 100 is five valid bars back
     _patch_ticker(monkeypatch, frame=_history_frame(closes))
 
     returns = fundamentals.fetch_detail("AAPL").returns

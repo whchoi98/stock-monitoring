@@ -51,7 +51,7 @@ echo "2) overview:"
 curl -fsS --max-time 60 "$URL/api/market/overview" \
   | python3 -c "import json,sys;d=json.load(sys.stdin);print('   asOf:',d['asOf'],'marketOpen:',d['marketOpen'],'indices:',len(d['data']['indices']))"
 
-echo "3) quotes (100 unique companies per market):"
+echo "3) quotes (every listed company, no duplicates):"
 for market in us kr; do
 curl -fsS --max-time 60 "$URL/api/market/quotes?market=$market" \
   | python3 -c '
@@ -61,12 +61,13 @@ payload = json.load(sys.stdin)
 rows = payload["data"]
 symbols = {row["symbol"] for row in rows}
 currency = "USD" if market == "us" else "KRW"
+expected = {"us": 101, "kr": 100}[market]
 print("   market:", market, "rows:", len(rows), "asOf:", payload["asOf"])
-if len(rows) != 100 or len(symbols) != 100 or not all(
+if len(rows) != expected or len(symbols) != expected or not all(
     row["market"] == market and row["currency"] == currency
     and math.isfinite(row["price"]) and row["price"] > 0 for row in rows
 ):
-    print("   FAIL: incomplete/invalid universe - see docs/runbooks/quotes-cache-poisoning.md", file=sys.stderr)
+    print(f"   FAIL: incomplete/invalid universe (expected {expected}) - see docs/runbooks/quotes-cache-poisoning.md", file=sys.stderr)
     sys.exit(1)
 print("   sample:", rows[0]["symbol"], rows[0]["price"])
 ' "$market"

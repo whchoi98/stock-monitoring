@@ -1,17 +1,17 @@
 # Stock universe / 주식 유니버스
 
-검증일 / Verification date: **2026-09-13 (UTC)**. Source of truth / 설정 원본: `backend/app/core/config.py`.
+검증일 / Verification date: **2026-09-13 (UTC)**, `ANT` **2026-12-31**. Source of truth / 설정 원본: `backend/app/core/config.py`.
 
 ## Selection policy / 선정 기준
 
-The universe contains **100 US-listed companies and 100 Korean-listed companies**. It is a manually curated selection of established major public companies across sectors, not a dynamically maintained market-cap top 100 or an exchange index. The first 50 companies in each market retain their original order; rows 51–100 below are the additions. The five incorrect Korean exchange suffixes are corrected without moving their companies.
+The universe contains **101 US-listed companies and 100 Korean-listed companies**. It is a manually curated selection of established major public companies across sectors, not a dynamically maintained market-cap top 100 or an exchange index. The first 50 companies in each market retain their original order; rows 51–100 below are the 2026-09-13 additions, and `ANT` (US row 101) followed on 2026-12-31. The five incorrect Korean exchange suffixes are corrected without moving their companies.
 
-미국 상장 기업 100개와 한국 상장 기업 100개를 업종별로 선정한 고정 목록이다. 실시간 시가총액 상위 100개나 거래소 지수 구성 종목을 보장하지 않는다. 기존 50개 회사의 순서를 유지하고 각 시장의 51–100번에 신규 50개를 추가했다. 잘못된 한국 거래소 접미사 다섯 개는 회사의 위치를 유지한 채 바로잡았다.
+미국 상장 기업 101개와 한국 상장 기업 100개를 업종별로 선정한 고정 목록이다. 실시간 시가총액 상위 100개나 거래소 지수 구성 종목을 보장하지 않는다. 기존 50개 회사의 순서를 유지하고 각 시장의 51–100번에 신규 50개를 추가했으며, 2026-12-31에 미국 101번으로 `ANT`를 추가했다. 잘못된 한국 거래소 접미사 다섯 개는 회사의 위치를 유지한 채 바로잡았다.
 
 - Include common/ordinary shares of operating companies and listed holding companies. A separately listed parent and subsidiary are distinct issuers; additional share classes of one issuer are excluded. US means the trading market, not incorporation country (for example, Accenture, Eaton and Medtronic).
 - Exclude ETFs, ETNs, funds, preferred shares, test securities and duplicate issuer share classes. Keep `GOOGL` only for Alphabet and `BRK-B` only for Berkshire Hathaway; the latter is the Yahoo spelling of the official directory's `BRK.B`.
 - Append verified additions rather than replacing the original companies to chase a market-cap ranking. Before a future revision, recheck the current official market master/directory, provider symbol, issuer identity and metadata coverage; mergers, delistings and exchange transfers require explicit review.
-- English names for additions use full company names. Korean names use official listed names or customary Korean display names. Existing shortened display names are retained except for the corrections below. Per-market name/sector dictionaries cover all 100 symbols; combined names/sectors cover exactly 200 canonical symbols.
+- English names for additions use full company names. Korean names use official listed names or customary Korean display names. Existing shortened display names are retained except for the corrections below. Per-market name/sector dictionaries cover every symbol; combined names/sectors cover exactly 201 canonical symbols.
 - Preserve the existing Hangul-only `STOCK_NAMES_KO` export: candidates such as `KT`, `LG`, `IBM`, `KKR`, `RTX`, `LS`, `LS ELECTRIC` and `HPSP` are present in the Korean-name candidate maps but intentionally omitted from that export when they contain no Hangul. This preserves the existing optional `name_ko` behavior.
 
 보통주와 상장 지주회사를 대상으로 하며 ETF·ETN·펀드·우선주·테스트 종목·동일 회사의 중복 주식 종류는 제외한다. 별도로 상장된 모회사와 자회사는 서로 다른 발행사로 취급한다. 신규 기업은 영문 회사명과 한글명 후보, 업종을 모두 등록했다. 관용 표기가 라틴 문자뿐인 이름은 후보 맵에는 존재하지만 기존 규약대로 `STOCK_NAMES_KO`에서는 제외한다. 이후 목록 변경도 상장 자료와 공급자 심볼을 다시 확인하는 수동 검토를 거친다.
@@ -34,9 +34,9 @@ Korea Investment & Securities publishes the master URLs and fixed-width layouts 
 
 한국투자증권 공식 저장소의 코스피·코스닥 파서에 명시된 다운로드 주소와 고정폭 레이아웃을 사용해 CP949 자료를 읽었다. 외부 스크립트를 실행하지 않고 구조만 참고했다. 한국 상장의 근거는 증권사 공식 운영 종목 마스터이며 KRX/KIND 파일을 내려받았다는 의미가 아니다. 파일 내부 시각에는 시간대가 명시돼 있지 않아 원문 그대로 기록했다.
 
-All **100 US securities** appeared in the official Nasdaq directories (41 Nasdaq, 59 NYSE). All **100 KR securities** appeared in the Korean market masters (88 KOSPI, 12 KOSDAQ), with stock group `ST`, preferred-share flag `0`, trading-halt flag `N` and liquidation-trading flag `N`. All selected Korean ISINs are distinct. Directory/master identities were matched to the selected issuers, not inferred from a guessed ticker or a numeric-code suffix.
+On 2026-09-13 all **100 US securities** appeared in the official Nasdaq directories (41 Nasdaq, 59 NYSE). All **100 KR securities** appeared in the Korean market masters (88 KOSPI, 12 KOSDAQ), with stock group `ST`, preferred-share flag `0`, trading-halt flag `N` and liquidation-trading flag `N`. All selected Korean ISINs are distinct. Directory/master identities were matched to the selected issuers, not inferred from a guessed ticker or a numeric-code suffix.
 
-미국 100개 모두 Nasdaq 공식 디렉터리에서 확인했다(Nasdaq 41, NYSE 59). 한국 100개 모두 공식 마스터에서 확인했다(KOSPI 88, KOSDAQ 12). 한국 종목은 주식 그룹 `ST`, 우선주 구분 `0`, 거래정지 `N`, 정리매매 `N`이고 ISIN도 서로 다르다. 종목코드 모양이나 추정 티커만으로 상장을 판단하지 않았다.
+2026-09-13에 미국 100개 모두 Nasdaq 공식 디렉터리에서 확인했다(Nasdaq 41, NYSE 59). 한국 100개 모두 공식 마스터에서 확인했다(KOSPI 88, KOSDAQ 12). 한국 종목은 주식 그룹 `ST`, 우선주 구분 `0`, 거래정지 `N`, 정리매매 `N`이고 ISIN도 서로 다르다. 종목코드 모양이나 추정 티커만으로 상장을 판단하지 않았다.
 
 All 50 US additions have explicit common/ordinary-share descriptions in the directory. The existing `V` entry is labeled simply `Visa Inc.`; its NYSE listing, non-ETF/non-test flags and Yahoo equity type were confirmed. 신규 미국 50개는 모두 원자료에 보통주 설명이 명시돼 있다. 기존 `V` 행은 `Visa Inc.`로만 표시돼 NYSE 상장·ETF/테스트 제외 플래그와 Yahoo 주식 유형을 대조했다.
 
@@ -48,12 +48,17 @@ The SEC exchange ticker file (`https://www.sec.gov/files/company_tickers_exchang
 
 SEC 거래소 티커 파일과 KRX KIND 상장법인 다운로드는 이 환경에서 HTTP 403을 반환했다. 접근을 시도한 출처로만 기록하며 검증에 성공한 자료로 취급하지 않는다. 실제 검증 근거는 Nasdaq 공식 디렉터리와 한국투자증권 공식 시장별 종목 마스터다.
 
+**2026-12-31, `ANT`:** the Nasdaq-listed directory (footer `File Creation Time: 1231202610:01`) names it `Anthropic, PBC - Class A Common Stock`, market category `Q`, `ETF=N`, `Test Issue=N`. Yahoo returned a USD equity with a positive price and market cap. Trading began on 2026-11-19, so three-month and one-year returns stay empty until the history covers them, and a comparison with it starts on that day.
+
+**2026-12-31, `ANT`:** Nasdaq 상장 디렉터리(footer `File Creation Time: 1231202610:01`)에 `Anthropic, PBC - Class A Common Stock`, 시장 구분 `Q`, `ETF=N`, `Test Issue=N`으로 등록돼 있다. Yahoo는 달러 주식으로 양수 가격과 시가총액을 반환했다. 2026-11-19에 거래를 시작했으므로 3개월과 1년 수익률은 이력이 쌓일 때까지 비어 있고, 이 종목을 포함한 비교는 그날부터 시작한다.
+
 Downloaded-file SHA-256 / 다운로드 자료 식별값:
 
 | Source | SHA-256 |
 |---|---|
 | NQ | `79425e89a2f6dc25e087f6415fbd04d415c4fd790466e63e1028e8cb4642bdd8` |
 | NY | `0c078a812bf8056e37e1dcec42a9532d4b7b908d839c72ac3cacc346eaa12bc0` |
+| NQ (2026-12-31) | `aa2af3129a744b6e3922c237f31877672b21e4f1725f02a8487ad4fdca5a8641` |
 | KP | `110655b855e276d4e8fc3743a3ac99cf7e79c3031eaaf3bd2a2104d42bdcb95c` |
 | KQ | `91c520e2838f4c6eb39379553b62e0210a1d4e2610242ac1ee7c0885729de3c1` |
 
@@ -79,11 +84,11 @@ Downloaded-file SHA-256 / 다운로드 자료 식별값:
 
 `LEGACY_SYMBOL_ALIASES`는 잘못된 옛 `.KQ` 다섯 개를 현재 `.KS`로 연결하는 상수다. 저장 링크·API 입력·브라우저 상태를 정규화하는 쪽에서 사용할 수 있다. 별칭 키는 종목 목록과 메타데이터에 추가하지 않으므로 종목 수가 늘지 않는다. 상수 선언 자체가 리다이렉트나 브라우저 저장소 이전을 실행하지 않는다. 시세 수집과 API·프론트엔드 통합은 이 목록 변경과 별도로 반영한다.
 
-## US — 100 companies / 미국 100개 기업
+## US — 101 companies / 미국 101개 기업
 
-Rows follow `US_STOCKS`; **51–100 are additions**. Market codes are listings, not headquarters. English/Korean columns show configured display names. Every row was verified on 2026-09-13 using its directory source plus Yahoo (`Y`).
+Rows follow `US_STOCKS`; **51–101 are additions**. Market codes are listings, not headquarters. English/Korean columns show configured display names. Rows 1–100 were verified on 2026-09-13 and row 101 on 2026-12-31, using the directory source plus Yahoo (`Y`).
 
-`US_STOCKS` 순서이며 **51–100번이 신규 기업**이다. 영문·한글 열은 설정에 저장된 표시명이고 시장 열은 상장 시장이다. 각 행은 2026-09-13에 표기한 공식 디렉터리 및 Yahoo로 확인했다.
+`US_STOCKS` 순서이며 **51–101번이 신규 기업**이다. 영문·한글 열은 설정에 저장된 표시명이고 시장 열은 상장 시장이다. 1–100번은 2026-09-13, 101번은 2026-12-31에 표기한 공식 디렉터리 및 Yahoo로 확인했다.
 
 | # | Symbol / 심볼 | Market / 시장 | English name / 영문명 | Korean name / 한글명 후보 | Sector / 업종 | Sources / 출처 |
 |---|---|---|---|---|---|---|
@@ -187,6 +192,7 @@ Rows follow `US_STOCKS`; **51–100 are additions**. Market codes are listings, 
 | 98 | `NEE` | US / NYSE | NextEra Energy, Inc. | 넥스테라 에너지 | Utilities | [NY][NY] + [Y][Y] |
 | 99 | `DUK` | US / NYSE | Duke Energy Corporation | 듀크 에너지 | Utilities | [NY][NY] + [Y][Y] |
 | 100 | `SO` | US / NYSE | The Southern Company | 서던 컴퍼니 | Utilities | [NY][NY] + [Y][Y] |
+| 101 | `ANT` | US / NASDAQ | Anthropic, PBC | 앤트로픽 | Technology | [NQ][NQ] + [Y][Y] |
 
 ## KR — 100 companies / 한국 100개 기업
 
@@ -306,9 +312,9 @@ cd backend
 .venv/bin/python -m pytest tests/test_config.py -q -p no:cacheprovider
 ```
 
-The 28 focused config cases cover exact 100/100 counts, unique symbols, preservation of the original company order, complete canonical metadata, supported sectors, Hangul-only exports, verified exchange suffixes, the five aliases, and corrected issuer identities. These tests are offline contracts; repeat the source/provider checks above when changing the actual catalog.
+The 30 focused config cases cover exact 101/100 counts, the same counts in the smoke test, unique symbols, preservation of the original company order, complete canonical metadata, supported sectors, Hangul-only exports, verified exchange suffixes, the five aliases, and corrected issuer identities. These tests are offline contracts; repeat the source/provider checks above when changing the actual catalog.
 
-설정 테스트 28개는 시장별 정확한 100개·중복 방지·기존 회사 순서·메타데이터 완전성·지원 업종·한글 내보내기·거래소 접미사·별칭 다섯 개·회사명 정정을 검증한다. 테스트는 오프라인 계약 검증이므로 실제 목록을 바꿀 때는 공식 자료와 공급자를 다시 확인해야 한다.
+설정 테스트 30개는 시장별 정확한 종목 수(101개, 100개)·스모크 테스트의 기대값·중복 방지·기존 회사 순서·메타데이터 완전성·지원 업종·한글 내보내기·거래소 접미사·별칭 다섯 개·회사명 정정을 검증한다. 테스트는 오프라인 계약 검증이므로 실제 목록을 바꿀 때는 공식 자료와 공급자를 다시 확인해야 한다.
 
 [NQ]: https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt
 [NY]: https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt

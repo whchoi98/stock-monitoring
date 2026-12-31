@@ -27,7 +27,7 @@ KR_INDICES = {
     "^KQ11": "KOSDAQ",
 }
 
-# 미국 주요 기업 100개 선정 목록 (실시간 시총 순위 아님) / 100 curated US-listed companies, not a live cap ranking.
+# 미국 주요 기업 101개 선정 목록 (실시간 시총 순위 아님) / 101 curated US-listed companies, not a live cap ranking.
 # 선정 기준·검증 출처 / Selection policy and verification: docs/reference/stock-universe.md (2026-09-13).
 US_STOCKS = [
     "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA",
@@ -52,6 +52,8 @@ US_STOCKS = [
     "ANET", "CDNS", "CRWD", "APP", "UBER",
     "DIS", "TMUS", "VZ", "MCD", "NKE",
     "LOW", "SBUX", "NEE", "DUK", "SO",
+    # 2026-11-19 상장 - 이력이 짧아 긴 기간 수익률은 없다 / Listed 2026-11-19, so longer period returns are missing.
+    "ANT",
 ]
 
 # 미국 종목 티커-회사명 매핑 / US stock ticker-to-company-name mapping
@@ -123,6 +125,7 @@ US_STOCK_NAMES = {
     "NEE": "NextEra Energy, Inc.",
     "DUK": "Duke Energy Corporation",
     "SO": "The Southern Company",
+    "ANT": "Anthropic, PBC",
 }
 
 # 미국 종목 티커-섹터 매핑 / US stock ticker-to-sector mapping
@@ -160,7 +163,7 @@ US_STOCK_SECTORS = {
     "UBER": "Transportation", "DIS": "Communication", "TMUS": "Communication",
     "VZ": "Communication", "MCD": "Consumer", "NKE": "Consumer",
     "LOW": "Consumer", "SBUX": "Consumer", "NEE": "Utilities",
-    "DUK": "Utilities", "SO": "Utilities",
+    "DUK": "Utilities", "SO": "Utilities", "ANT": "Technology",
 }
 
 # 한국 주요 기업 100개 선정 목록 (실시간 시총 순위 아님) / 100 curated KR companies, not a live cap ranking.
@@ -388,7 +391,7 @@ US_STOCK_NAMES_KO = {
     "UBER": "우버 테크놀로지스", "DIS": "월트 디즈니", "TMUS": "티모바일 US",
     "VZ": "버라이즌 커뮤니케이션스", "MCD": "맥도날드", "NKE": "나이키",
     "LOW": "로우스", "SBUX": "스타벅스", "NEE": "넥스테라 에너지",
-    "DUK": "듀크 에너지", "SO": "서던 컴퍼니",
+    "DUK": "듀크 에너지", "SO": "서던 컴퍼니", "ANT": "앤트로픽",
 }
 
 _KR_STOCK_NAMES_KO_RAW = {

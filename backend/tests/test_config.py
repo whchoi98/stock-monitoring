@@ -1,17 +1,25 @@
 """
 설정 검증 테스트 / Configuration validation tests.
 """
+from pathlib import Path
+
 import pytest
 
 from app.core import config
 
 
-@pytest.mark.parametrize("market", ["US", "KR"])
-def test_universe_has_exactly_100_unique_symbols(market: str) -> None:
-    """시장별 100개 고유 종목 / Each market contains exactly 100 distinct securities."""
+@pytest.mark.parametrize(("market", "count"), [("US", 101), ("KR", 100)])
+def test_universe_has_the_documented_number_of_unique_symbols(market: str, count: int) -> None:
+    """시장별 고유 종목 수 / Each market contains exactly the documented number of distinct securities."""
     symbols = getattr(config, f"{market}_STOCKS")
-    assert len(symbols) == 100
-    assert len(set(symbols)) == 100
+    assert len(symbols) == count
+    assert len(set(symbols)) == count
+
+
+def test_smoke_script_expects_the_configured_row_counts() -> None:
+    """배포 후 스모크가 기대하는 행 수는 목록과 같다 / The post-deploy smoke test expects the configured row counts."""
+    script = (Path(__file__).parents[2] / "scripts" / "smoke.sh").read_text(encoding="utf-8")
+    assert f'{{"us": {len(config.US_STOCKS)}, "kr": {len(config.KR_STOCKS)}}}[market]' in script
 
 
 def test_existing_companies_keep_their_order() -> None:
@@ -69,9 +77,9 @@ def test_market_metadata_covers_exact_universe(market: str) -> None:
 
 
 def test_names_and_sectors_cover_universe() -> None:
-    """합친 메타데이터에도 고유 200개만 포함 / Combined metadata contains exactly the 200 canonical symbols."""
+    """합친 메타데이터에도 고유 201개만 포함 / Combined metadata contains exactly the 201 canonical symbols."""
     all_stocks = set(config.US_STOCKS + config.KR_STOCKS)
-    assert len(all_stocks) == 200
+    assert len(all_stocks) == 201
     assert set(config.STOCK_NAMES) == all_stocks
     assert set(config.STOCK_SECTORS) == all_stocks
     assert set(config.STOCK_SECTORS.values()) <= config.SECTOR_INDICATOR_MAP.keys()
@@ -104,6 +112,7 @@ def test_korean_names_cover_universe():
 @pytest.mark.parametrize(
     ("symbol", "name", "name_ko", "sector"),
     [
+        ("ANT", "Anthropic, PBC", "앤트로픽", "Technology"),
         ("003490.KS", "Korean Air Lines Co., Ltd.", "대한항공", "Airlines"),
         ("002790.KS", "AMOREPACIFIC Holdings Corporation", "아모레퍼시픽홀딩스", "Holding"),
         ("352820.KS", "HYBE Co., Ltd.", "하이브", "Entertainment"),
