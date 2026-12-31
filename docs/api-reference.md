@@ -13,7 +13,7 @@
 
 | Environment | Base URL |
 |-------------|----------|
-| Production | `https://d2wa9w1vbqlndl.cloudfront.net` |
+| Production | `https://stock-monitoring.whchoi.net` |
 | Local (`make run`) | `http://localhost:8000` |
 
 All API paths are prefixed with `/api`. Non-`/api` GET paths serve the React SPA (with `index.html` fallback for deep links).
@@ -321,7 +321,7 @@ Notes:
 
 | 환경 | Base URL |
 |------|----------|
-| 프로덕션 | `https://d2wa9w1vbqlndl.cloudfront.net` |
+| 프로덕션 | `https://stock-monitoring.whchoi.net` |
 | 로컬 (`make run`) | `http://localhost:8000` |
 
 모든 API 경로는 `/api` 프리픽스를 갖는다. `/api`가 아닌 GET 경로는 React SPA를 서빙한다 (딥링크는 `index.html` fallback).

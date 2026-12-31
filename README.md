@@ -45,7 +45,7 @@ Release [v0.2.0](https://github.com/whchoi98/stock-monitoring/releases/tag/v0.2.
 
 ```mermaid
 flowchart TD
-    User["User Browser"] -->|HTTPS| CF["CloudFront Distribution<br/>https://d2wa9w1vbqlndl.cloudfront.net"]
+    User["User Browser"] -->|HTTPS| CF["CloudFront Distribution<br/>https://stock-monitoring.whchoi.net"]
     CF -->|"HTTP + X-Origin-Verify header"| SG["ALB Security Group<br/>(CloudFront origin-facing prefix list inbound only)"]
     SG --> ALB["Application Load Balancer<br/>(fixed 403 on header mismatch)"]
     ALB -->|":8000"| ECS["ECS Fargate (ARM64, 1 task, --workers 1)<br/>FastAPI + SPA static files<br/>market-hours-aware refresh scheduler"]
@@ -57,7 +57,7 @@ flowchart TD
     SM -.->|"listener match rule"| ALB
 ```
 
-- **Production**: https://d2wa9w1vbqlndl.cloudfront.net — a single CloudFront distribution serves both the SPA and `/api/*` (default behavior `CACHING_DISABLED`; `/assets/*` long-cached thanks to immutable Vite hashes).
+- **Production**: https://stock-monitoring.whchoi.net — a single CloudFront distribution serves both the SPA and `/api/*` (default behavior `CACHING_DISABLED`; `/assets/*` long-cached thanks to immutable Vite hashes).
 - The ALB accepts inbound traffic only from the CloudFront origin-facing managed prefix list; as a second layer of defense, the listener forwards only when the `X-Origin-Verify` header matches — direct ALB access gets a fixed 403.
 - A single Fargate task with `--workers 1` is deliberate: the in-memory L1 cache and the AI global semaphore are per-process, so scaling out requires a design review first.
 - The scheduler pre-refreshes hot cache keys on a market-hours-aware cadence, and DynamoDB (TTL) acts as the L2 cache that survives task restarts.
@@ -113,7 +113,7 @@ cd frontend && npm run dev
 cd infra && .venv/bin/cdk deploy --require-approval never
 
 # Post-deploy smoke test (CloudFront paths + direct-ALB block check)
-bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
+bash scripts/smoke.sh https://stock-monitoring.whchoi.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
 ## Configuration
@@ -247,7 +247,7 @@ stock-monitoring은 Yahoo Finance 데이터를 기반으로 한 실시간 주식
 
 ```mermaid
 flowchart TD
-    User["사용자 브라우저"] -->|HTTPS| CF["CloudFront Distribution<br/>https://d2wa9w1vbqlndl.cloudfront.net"]
+    User["사용자 브라우저"] -->|HTTPS| CF["CloudFront Distribution<br/>https://stock-monitoring.whchoi.net"]
     CF -->|"HTTP + X-Origin-Verify 헤더"| SG["ALB Security Group<br/>(CloudFront origin-facing prefix list 인바운드만 허용)"]
     SG --> ALB["Application Load Balancer<br/>(헤더 불일치 시 고정 403)"]
     ALB -->|":8000"| ECS["ECS Fargate (ARM64, 태스크 1개, --workers 1)<br/>FastAPI + SPA 정적 파일<br/>장 운영 시간 인지 갱신 스케줄러"]
@@ -259,7 +259,7 @@ flowchart TD
     SM -.->|"리스너 매칭 규칙"| ALB
 ```
 
-- **프로덕션**: https://d2wa9w1vbqlndl.cloudfront.net — 단일 CloudFront 배포가 SPA와 `/api/*`를 함께 서빙합니다 (기본 동작 `CACHING_DISABLED`, `/assets/*`는 Vite 불변 해시 덕분에 장기 캐시).
+- **프로덕션**: https://stock-monitoring.whchoi.net — 단일 CloudFront 배포가 SPA와 `/api/*`를 함께 서빙합니다 (기본 동작 `CACHING_DISABLED`, `/assets/*`는 Vite 불변 해시 덕분에 장기 캐시).
 - ALB는 CloudFront origin-facing 관리형 prefix list의 인바운드만 허용하며, 2차 방어로 리스너가 `X-Origin-Verify` 헤더 일치 시에만 forward합니다 — ALB 직접 접근은 고정 403.
 - Fargate 태스크 1개 + `--workers 1`은 의도된 값입니다: 인메모리 L1 캐시와 AI 전역 세마포어가 프로세스 단위이므로 스케일아웃 전 설계 재검토가 필요합니다.
 - 스케줄러가 장 운영 시간을 인지하는 주기로 핫 캐시 키를 선제 갱신하며, DynamoDB(TTL)가 태스크 재시작에도 유지되는 L2 캐시 역할을 합니다.
@@ -315,7 +315,7 @@ cd frontend && npm run dev
 cd infra && .venv/bin/cdk deploy --require-approval never
 
 # Post-deploy smoke test (CloudFront paths + direct-ALB block check)
-bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
+bash scripts/smoke.sh https://stock-monitoring.whchoi.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
 ## 환경 설정

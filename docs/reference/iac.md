@@ -13,7 +13,7 @@ A Python CDK v2 app defining exactly one stack, `StockMonitoringStack`, environm
 | Component | Path | Purpose |
 |---|---|---|
 | CDK entry point | `infra/app.py` | Instantiates the stack with an explicit `cdk.Environment` |
-| Stack definition | `infra/stacks/stock_monitoring_stack.py` | All resources: cache table, origin-verify secret, ECS, ALB, CloudFront, alarms, outputs (`CloudFrontURL`, `AlbDNS`, `CacheTableName`) |
+| Stack definition | `infra/stacks/stock_monitoring_stack.py` | All resources: cache table, origin-verify secret, ECS, ALB, CloudFront, alarms, outputs (`ServiceURL`, `CloudFrontURL`, `AlbDNS`, `CacheTableName`) |
 | CDK config | `infra/cdk.json` | `app = .venv/bin/python3 app.py` |
 | Context cache | `infra/cdk.context.json` | Local `Vpc.from_lookup` result, gitignored because its keys hold the account id — while it exists, synth needs no lookup |
 | Dependencies | `infra/requirements.txt` | `aws-cdk-lib` v2 + `constructs` |
@@ -24,6 +24,7 @@ A Python CDK v2 app defining exactly one stack, `StockMonitoringStack`, environm
 - **`origin_secret.unsafe_unwrap()` is deliberate**: listener-rule conditions and CloudFront custom headers cannot resolve secret dynamic references, so a synth-time value is required; it lands in the template in clear text and rotation means redeploying the stack.
 - **`listener open=False` is load-bearing**: the default (`True`) would make CDK add a `0.0.0.0/0:80` ingress rule to the ALB SG, breaking the "single prefix-list rule" constraint.
 - **Custom origin request policy** (`allViewerAndWhitelistCloudFront` behavior): the managed `ALL_VIEWER_EXCEPT_HOST_HEADER` forwards *no* CloudFront-generated header, but the AI rate limit keys on `CloudFront-Viewer-Address` — so a custom policy whitelists it (user ruling, 2026-08-02). Cost: the viewer Host header now reaches the origin; nothing depends on it.
+- **The custom domain lives in the stack**: `CUSTOM_DOMAIN` and `CERTIFICATE_ID` (ACM, us-east-1, `*.whchoi.net`) set the distribution's alias and certificate; the DNS CNAME is managed outside the stack. CloudFormation rewrites the whole distribution config on every update, so anything attached only in the console is erased. That happened on 2026-12-27: the domain stopped working until 2026-12-31. The account id is filled in by `format_arn`, never written in the repo.
 - **Managed security response headers**: both behaviors use CloudFront's `SECURITY_HEADERS` managed policy, so no policy resource is created.
 - **`BEDROCK_MODEL_ID` is intentionally NOT set in the task environment**: the code default (`global.anthropic.claude-sonnet-5-6`) is the verified production value; only `CACHE_TABLE` and `BEDROCK_REGION` are injected.
 - **Least-privilege IAM**: DynamoDB actions scoped to the table ARN; the Bedrock statement grants both `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on `*` — the `global.` inference profile resolves to cross-region model ARNs, and the SSE path (`converse_stream`, the sole call primitive) is authorised as `InvokeModelWithResponseStream` (missing it was the 2026-08-04 post-deploy 503).
@@ -51,7 +52,7 @@ Python CDK v2 앱이 단일 스택 `StockMonitoringStack`을 정의하며, 배�
 | 구성요소 | 경로 | 목적 |
 |---|---|---|
 | CDK 엔트리포인트 | `infra/app.py` | 명시적 `cdk.Environment`로 스택 생성 |
-| 스택 정의 | `infra/stacks/stock_monitoring_stack.py` | 전체 리소스: 캐시 테이블, 오리진 검증 시크릿, ECS, ALB, CloudFront, 알람, Outputs(`CloudFrontURL`, `AlbDNS`, `CacheTableName`) |
+| 스택 정의 | `infra/stacks/stock_monitoring_stack.py` | 전체 리소스: 캐시 테이블, 오리진 검증 시크릿, ECS, ALB, CloudFront, 알람, Outputs(`ServiceURL`, `CloudFrontURL`, `AlbDNS`, `CacheTableName`) |
 | CDK 설정 | `infra/cdk.json` | `app = .venv/bin/python3 app.py` |
 | 컨텍스트 캐시 | `infra/cdk.context.json` | 로컬 `Vpc.from_lookup` 결과. 키에 계정 ID가 있어 git에서 제외 — 있으면 synth가 조회하지 않음 |
 | 의존성 | `infra/requirements.txt` | `aws-cdk-lib` v2 + `constructs` |
@@ -62,6 +63,7 @@ Python CDK v2 앱이 단일 스택 `StockMonitoringStack`을 정의하며, 배�
 - **`origin_secret.unsafe_unwrap()`은 의도된 선택**: 리스너 규칙 조건과 CloudFront 커스텀 헤더는 시크릿 동적 참조를 지원하지 않아 synth 시점 값이 필요하다. 값은 템플릿에 평문으로 들어가며, 로테이션 = 스택 재배포.
 - **`listener open=False`가 load-bearing**: 기본값(`True`)이면 CDK가 ALB SG에 `0.0.0.0/0:80` 인바운드를 추가해 "prefix-list 단일 규칙" 제약이 깨진다.
 - **커스텀 origin request policy** (`allViewerAndWhitelistCloudFront` 동작): 관리형 `ALL_VIEWER_EXCEPT_HOST_HEADER`는 CloudFront 생성 헤더를 하나도 전달하지 못하는데, AI 레이트리밋이 `CloudFront-Viewer-Address`를 키로 쓴다 — 그래서 커스텀 정책으로 화이트리스트 (2026-08-02 사용자 결정). 대가는 뷰어 Host 헤더가 오리진에 전달되는 것뿐이며 아무것도 이에 의존하지 않는다.
+- **사용자 도메인은 스택에 둔다**: `CUSTOM_DOMAIN`과 `CERTIFICATE_ID`(ACM, us-east-1, `*.whchoi.net`)가 배포판의 별칭과 인증서를 정한다. DNS CNAME은 스택 밖에서 관리한다. CloudFormation은 갱신할 때 배포판 구성 전체를 다시 쓰므로 콘솔에서만 연결한 값은 지워진다. 2026-12-27 배포에서 실제로 지워져 2026-12-31까지 도메인 접속이 끊겼다. 계정 ID는 `format_arn`이 채우며 저장소에 적지 않는다.
 - **관리형 보안 응답 헤더**: 두 동작 모두 CloudFront 관리형 정책 `SECURITY_HEADERS`를 쓰므로 정책 리소스를 만들지 않는다.
 - **태스크 환경에 `BEDROCK_MODEL_ID`를 넣지 않는다**: 코드 기본값(`global.anthropic.claude-sonnet-5-6`)이 검증된 운영 값. 주입하는 것은 `CACHE_TABLE`과 `BEDROCK_REGION`뿐.
 - **최소 권한 IAM**: DynamoDB 액션은 테이블 ARN 한정. Bedrock 정책은 `bedrock:InvokeModel`과 `bedrock:InvokeModelWithResponseStream` 둘 다 `*`에 허용 — `global.` 추론 프로파일이 교차 리전 모델 ARN으로 해석되고, SSE 경로(`converse_stream`, 유일한 호출 프리미티브)는 `InvokeModelWithResponseStream`으로 평가된다(이게 빠져 2026-08-04 배포 직후 503 장애).

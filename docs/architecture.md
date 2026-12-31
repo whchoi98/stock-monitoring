@@ -15,7 +15,7 @@
 
 - Tech stack: Python 3.12 + FastAPI (backend), React 19 + React Router 7.18.8 + strict TypeScript + Vite 8 (frontend), Python CDK v2 (infra), DynamoDB (cache), Amazon Bedrock `global.anthropic.claude-sonnet-5-6` (AI).
 - Primary data flow: a background scheduler pre-warms quotes/overview/news into the tiered cache on market-aware intervals; API routes read through the cache and only hit Yahoo Finance / RSS on a miss (single-flight per key).
-- Production: https://d2wa9w1vbqlndl.cloudfront.net (`StockMonitoringStack`, ap-northeast-2). No network resources are created — the pre-existing `cc-on-bedrock-vpc` is referenced only.
+- Production: https://stock-monitoring.whchoi.net (`StockMonitoringStack`, ap-northeast-2). No network resources are created — the pre-existing `cc-on-bedrock-vpc` is referenced only.
 
 ## Components
 
@@ -170,6 +170,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 | Log group | `stock-monitoring` stream prefix | awslogs driver, 2-week retention |
 
 ### Deployed Resources
+- Service domain: `https://stock-monitoring.whchoi.net` (stack output `ServiceURL`)
 - CloudFront: `https://d2wa9w1vbqlndl.cloudfront.net` (stack output `CloudFrontURL`)
 - ALB DNS: `stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com` (stack output `AlbDNS`; direct access is blocked by design)
 - Cache table: `stock-monitoring-cache` (stack output `CacheTableName`)
@@ -213,7 +214,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 
 - 기술 스택: Python 3.12 + FastAPI(백엔드), React 19 + React Router 7.18.8 + strict TypeScript + Vite 8(프론트엔드), Python CDK v2(인프라), DynamoDB(캐시), Amazon Bedrock `global.anthropic.claude-sonnet-5-6`(AI).
 - 기본 데이터 흐름: 백그라운드 스케줄러가 장중/휴장 주기에 맞춰 quotes/overview/news를 계층 캐시에 선제 갱신하고, API 라우트는 캐시를 경유해 읽으며 미스일 때만 Yahoo Finance/RSS를 조회한다(키별 single-flight).
-- 프로덕션: https://d2wa9w1vbqlndl.cloudfront.net (`StockMonitoringStack`, ap-northeast-2). 네트워크 리소스는 생성하지 않으며 기존 `cc-on-bedrock-vpc`를 참조만 한다.
+- 프로덕션: https://stock-monitoring.whchoi.net (`StockMonitoringStack`, ap-northeast-2). 네트워크 리소스는 생성하지 않으며 기존 `cc-on-bedrock-vpc`를 참조만 한다.
 
 ## 구성 요소
 
@@ -368,6 +369,7 @@ flowchart LR
 | 로그 그룹 | 스트림 프리픽스 `stock-monitoring` | awslogs 드라이버, 2주 보존 |
 
 ### 배포된 리소스
+- 서비스 도메인: `https://stock-monitoring.whchoi.net` (스택 출력 `ServiceURL`)
 - CloudFront: `https://d2wa9w1vbqlndl.cloudfront.net` (스택 출력 `CloudFrontURL`)
 - ALB DNS: `stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com` (스택 출력 `AlbDNS`; 직접 접근은 설계상 차단됨)
 - 캐시 테이블: `stock-monitoring-cache` (스택 출력 `CacheTableName`)

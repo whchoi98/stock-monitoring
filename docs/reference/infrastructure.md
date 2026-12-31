@@ -32,7 +32,7 @@ Production runtime topology: CloudFront (redirect-to-https) fronts an internet-f
 - `Dockerfile` — build stages; the trailing comment explains why `--workers 1` must not change
 - `infra/stacks/stock_monitoring_stack.py` — fixed identifiers block at the top (VPC/subnet/prefix-list IDs, `ORIGIN_VERIFY_HEADER`, `VIEWER_ADDRESS_HEADER`)
 - `infra/stacks/stock_monitoring_stack.py` — `CONTAINER_HEALTHCHECK_CMD`: same probe as the image, re-declared for the ECS agent
-- `scripts/smoke.sh` — usage: `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` (values from the CDK stack outputs)
+- `scripts/smoke.sh` — usage: `bash scripts/smoke.sh <ServiceURL> <AlbDNS>` (values from the CDK stack outputs)
 - `backend/app/api/health.py` — `/api/health`: the target-group and container health check endpoint (always 200, no external calls)
 
 ### 5. Cross-references
@@ -69,7 +69,7 @@ Production runtime topology: CloudFront (redirect-to-https) fronts an internet-f
 - `Dockerfile` — 빌드 스테이지 구성. 말미 주석이 `--workers 1`을 바꾸면 안 되는 이유를 설명
 - `infra/stacks/stock_monitoring_stack.py` — 파일 상단 고정 식별자 블록 (VPC/서브넷/prefix-list ID, `ORIGIN_VERIFY_HEADER`, `VIEWER_ADDRESS_HEADER`)
 - `infra/stacks/stock_monitoring_stack.py` — `CONTAINER_HEALTHCHECK_CMD`: 이미지와 동일한 프로브를 ECS 에이전트용으로 재선언
-- `scripts/smoke.sh` — 사용법: `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` (CDK 스택 Outputs 값)
+- `scripts/smoke.sh` — 사용법: `bash scripts/smoke.sh <ServiceURL> <AlbDNS>` (CDK 스택 Outputs 값)
 - `backend/app/api/health.py` — `/api/health`: 타깃 그룹·컨테이너 헬스체크 엔드포인트 (항상 200, 외부 호출 없음)
 
 ### 5. 상호 참조

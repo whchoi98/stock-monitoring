@@ -2,7 +2,7 @@
 
 ## 역할 / Role
 단일 스택 `StockMonitoringStack` (ap-northeast-2): CloudFront → ALB(:80) → ECS Fargate(private subnet)
-→ DynamoDB 캐시(`stock-monitoring-cache`) + Bedrock. 프로덕션: https://d2wa9w1vbqlndl.cloudfront.net
+→ DynamoDB 캐시(`stock-monitoring-cache`) + Bedrock. 프로덕션: https://stock-monitoring.whchoi.net
 
 ## 절대 제약 / Hard Constraint (user directive)
 - **VPC/서브넷/NATGW/IGW를 절대 생성하지 않는다** — 기존 `cc-on-bedrock-vpc`(`vpc-0dfa5610180dfa628`)를
@@ -20,11 +20,16 @@
 ```bash
 cd infra && .venv/bin/cdk deploy --require-approval never   # 배포 (~4분)
 cd infra && .venv/bin/cdk diff                              # 변경 확인
-bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net \
+bash scripts/smoke.sh https://stock-monitoring.whchoi.net \
   stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com   # 배포 후 스모크 (repo 루트)
 ```
 
 ## 주의 / Gotchas
+- **CloudFront 설정은 콘솔에서 바꾸지 않는다.** 다음 배포가 템플릿 값으로 덮어쓴다. 2026-12-27에 콘솔에서 연결했던
+  도메인과 인증서가 지워져 나흘 동안 접속이 끊겼다. 도메인은 `CUSTOM_DOMAIN`, 인증서는 `CERTIFICATE_ID` 상수로 관리한다.
+  / Never change the distribution in the console: the next deploy overwrites it.
+- 배포 후 점검은 **사용자가 여는 도메인**으로 한다. `cloudfront.net` 주소만 보면 도메인 장애가 드러나지 않는다.
+  / Check the domain people open, not only the `cloudfront.net` address.
 - `cdk.json`이 `app = ".venv/bin/python3 app.py"`로 venv python을 고정 — 시스템 python으로 실행하지
   말 것. CDK 명령도 항상 `infra/.venv` 경유.
 - `cdk.context.json`은 VPC lookup 캐시 — 키에 계정 ID가 있어 커밋하지 않는다 (없으면 다음 synth가

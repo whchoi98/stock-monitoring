@@ -5,7 +5,7 @@
 **stock-monitoring** — Yahoo Finance 기반 실시간 주식 모니터링 대시보드 (시세·차트·재무지표·뉴스·AI 분석).
 Real-time stock monitoring dashboard on Yahoo Finance data — quotes, charts, fundamentals, news, and AI analysis.
 
-- 프로덕션 / Production: https://d2wa9w1vbqlndl.cloudfront.net (`ap-northeast-2`, `StockMonitoringStack`)
+- 프로덕션 / Production: https://stock-monitoring.whchoi.net (`ap-northeast-2`, `StockMonitoringStack`, CloudFront `d2wa9w1vbqlndl.cloudfront.net`)
 - 데이터 소스: Yahoo Finance (yfinance) — KRX Open API는 키 미승인으로 보류 / KRX Open API deferred (key not approved)
 - 종목: 미국 100 + 한국 100기업, 시장별 단일 시세·시총 배치 + 누락분 순차 폴백 / 100 US + 100 KR curated companies, batch quotes/caps with serial fallback.
 - AI 분석: Amazon Bedrock `global.anthropic.claude-sonnet-5-6`
@@ -78,8 +78,8 @@ cd frontend && npm run lint                # oxlint
 # 배포 / Deploy (~4분)
 cd infra && .venv/bin/cdk deploy --require-approval never
 
-# 스모크 / Smoke (CDK Outputs의 CloudFrontURL, AlbDNS 사용)
-bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
+# 스모크 / Smoke (CDK Outputs의 ServiceURL, AlbDNS 사용)
+bash scripts/smoke.sh https://stock-monitoring.whchoi.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
 ## Conventions

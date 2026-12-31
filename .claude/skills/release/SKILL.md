@@ -42,4 +42,4 @@ Automate the release process with validation checks.
 ### 5. 요약 / Summary
 - 버전 변경 표시 / display version bump
 - 주요 변경 목록 / list key changes
-- 다음 단계 안내 / show next steps: 태그 push, `/deploy`로 프로덕션 배포 (CloudFront: https://d2wa9w1vbqlndl.cloudfront.net)
+- 다음 단계 안내 / show next steps: 태그 push, `/deploy`로 프로덕션 배포 (https://stock-monitoring.whchoi.net)

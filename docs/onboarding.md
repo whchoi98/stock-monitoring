@@ -100,7 +100,7 @@ cd infra && .venv/bin/cdk deploy --require-approval never
 # 2) Smoke test with the two stack outputs (CloudFrontURL, AlbDNS)
 cd ..
 bash scripts/smoke.sh \
-  https://d2wa9w1vbqlndl.cloudfront.net \
+  https://stock-monitoring.whchoi.net \
   stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
@@ -152,7 +152,7 @@ The smoke script asserts five things: (1) `/api/health` answers, (2) `/api/marke
 - [docs/api-reference.md](api-reference.md) — API reference
 - [docs/runbooks/](runbooks/) — operational runbooks
 - [docs/decisions/](decisions/) — ADRs
-- Production: https://d2wa9w1vbqlndl.cloudfront.net
+- Production: https://stock-monitoring.whchoi.net
 
 ---
 
@@ -251,7 +251,7 @@ cd infra && .venv/bin/cdk deploy --require-approval never
 # 2) 스택 출력 2개(CloudFrontURL, AlbDNS)로 스모크 테스트
 cd ..
 bash scripts/smoke.sh \
-  https://d2wa9w1vbqlndl.cloudfront.net \
+  https://stock-monitoring.whchoi.net \
   stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
@@ -303,4 +303,4 @@ bash scripts/smoke.sh \
 - [docs/api-reference.md](api-reference.md) — API 레퍼런스
 - [docs/runbooks/](runbooks/) — 운영 런북
 - [docs/decisions/](decisions/) — ADR
-- 프로덕션: https://d2wa9w1vbqlndl.cloudfront.net
+- 프로덕션: https://stock-monitoring.whchoi.net

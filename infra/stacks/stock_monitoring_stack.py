@@ -12,6 +12,7 @@ from pathlib import Path
 
 import aws_cdk as cdk
 from aws_cdk import (
+    aws_certificatemanager as acm,
     aws_cloudfront as cloudfront,
     aws_cloudfront_origins as origins,
     aws_cloudwatch as cloudwatch,
@@ -42,6 +43,13 @@ PRIVATE_SUBNET_IDS = ("subnet-07b1e65682847dce9", "subnet-095297380cd45e1eb")
 # (prefix list 하나가 SG 규칙 슬롯을 ~55개 소비하므로 전용 SG가 필수다).
 # One prefix-list rule eats ~55 SG rule slots, hence the dedicated SG with a single rule.
 CLOUDFRONT_PREFIX_LIST_ID = "pl-22a6434b"
+
+# 사용자가 접속하는 도메인과 인증서(us-east-1, *.whchoi.net). DNS CNAME은 이 스택 밖에서 관리한다.
+# 콘솔에서만 연결하면 배포판을 갱신하는 다음 배포가 지운다. 2026-12-27에 실제로 지워져 접속이 끊겼다.
+# The domain people open and its certificate (us-east-1, *.whchoi.net); the DNS CNAME is managed outside this stack.
+# Attached only in the console, it is erased by the next deploy that updates the distribution, as happened on 2026-12-27.
+CUSTOM_DOMAIN = "stock-monitoring.whchoi.net"
+CERTIFICATE_ID = "7d53182a-2a2a-4225-a319-4f94030561b7"
 
 CONTAINER_PORT = 8000
 BEDROCK_REGION = "ap-northeast-2"
@@ -362,10 +370,25 @@ class StockMonitoringStack(cdk.Stack):
         # 보안 응답 헤더 - AWS 관리형 정책이라 새 리소스가 없다 (HSTS, nosniff, SAMEORIGIN, Referrer-Policy).
         # Security response headers through the AWS managed policy, so no new resource (HSTS, nosniff, SAMEORIGIN, Referrer-Policy).
         security_headers = cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS
+        # CloudFront는 us-east-1의 인증서만 받는다. 계정 ID는 스택 환경에서 채워 저장소에 남기지 않는다.
+        # CloudFront only accepts certificates from us-east-1. The account id comes from the stack environment, not the repo.
+        certificate = acm.Certificate.from_certificate_arn(
+            self,
+            "Certificate",
+            self.format_arn(
+                service="acm",
+                region="us-east-1",
+                resource="certificate",
+                resource_name=CERTIFICATE_ID,
+            ),
+        )
         dist = cloudfront.Distribution(
             self,
             "Dist",
             comment=f"{PREFIX} distribution",
+            domain_names=[CUSTOM_DOMAIN],
+            certificate=certificate,
+            minimum_protocol_version=cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
             default_behavior=cloudfront.BehaviorOptions(
                 origin=origin,
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -429,6 +452,7 @@ class StockMonitoringStack(cdk.Stack):
             treat_missing_data=cloudwatch.TreatMissingData.BREACHING,
         )
 
+        cdk.CfnOutput(self, "ServiceURL", value=f"https://{CUSTOM_DOMAIN}")
         cdk.CfnOutput(self, "CloudFrontURL", value=f"https://{dist.distribution_domain_name}")
         cdk.CfnOutput(self, "AlbDNS", value=alb.load_balancer_dns_name)
         cdk.CfnOutput(self, "CacheTableName", value=table.table_name)

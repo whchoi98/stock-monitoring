@@ -2,11 +2,16 @@
 #
 # stock-monitoring 배포 후 스모크 테스트 / Post-deploy smoke test for stock-monitoring.
 #
-# Usage: bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>
-#   e.g. bash scripts/smoke.sh https://d111111abcdef8.cloudfront.net stock-monitoring-alb-123.ap-northeast-2.elb.amazonaws.com
+# Usage: bash scripts/smoke.sh <ServiceURL> <AlbDNS>
+#   e.g. bash scripts/smoke.sh https://stock.example.com stock-monitoring-alb-123.ap-northeast-2.elb.amazonaws.com
 #
-# 두 인자는 CDK 스택 Outputs의 CloudFrontURL / AlbDNS 다.
-# Both arguments come from the CDK stack outputs: CloudFrontURL and AlbDNS.
+# 두 인자는 CDK 스택 Outputs의 ServiceURL / AlbDNS 다.
+# Both arguments come from the CDK stack outputs: ServiceURL and AlbDNS.
+#
+# 사용자가 여는 도메인으로 실행한다. 2026-12-27 배포는 도메인 연결을 지웠지만 cloudfront.net 주소로만 점검해
+# 나흘 동안 알지 못했다. 인증서나 별칭이 빠지면 첫 검사에서 curl이 실패한다.
+# Run it against the domain people open. The 2026-12-27 deploy erased the domain, and checking only the
+# cloudfront.net address hid that for four days. A missing certificate or alias fails curl in the first check.
 #
 # 검사 1~4는 CloudFront 경유 정상 동작을, 검사 5는 ALB 직접 접근이 막혔음을 확인한다.
 # Checks 1-4 assert the service works through CloudFront; check 5 asserts direct ALB access is
@@ -22,15 +27,15 @@
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
-  echo "usage: $0 <CloudFrontURL> <AlbDNS>" >&2
+  echo "usage: $0 <ServiceURL> <AlbDNS>" >&2
   exit 2
 fi
 
-URL="${1%/}"   # https://dxxxx.cloudfront.net (trailing slash 제거 / drop trailing slash)
+URL="${1%/}"   # https://stock.example.com (trailing slash 제거 / drop trailing slash)
 ALB_DNS="$2"   # stock-monitoring-alb-xxxx.ap-northeast-2.elb.amazonaws.com
 
 echo "== stock-monitoring smoke test =="
-echo "   CloudFront: $URL"
+echo "   Service:    $URL"
 echo "   ALB:        $ALB_DNS"
 echo
 

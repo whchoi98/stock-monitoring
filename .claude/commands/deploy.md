@@ -43,11 +43,11 @@ cd infra && .venv/bin/cdk deploy --require-approval never
 
 ## Step 4: 스모크 테스트 / Smoke Test
 
-CDK 스택 Outputs의 CloudFrontURL / AlbDNS를 인자로 스모크 테스트를 실행한다. 현재 프로덕션 값:
-Run the smoke test with the stack outputs CloudFrontURL / AlbDNS. Current production values:
+CDK 스택 Outputs의 ServiceURL / AlbDNS를 인자로 스모크 테스트를 실행한다. 현재 프로덕션 값:
+Run the smoke test with the stack outputs ServiceURL / AlbDNS. Current production values:
 
 ```bash
-bash scripts/smoke.sh https://d2wa9w1vbqlndl.cloudfront.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
+bash scripts/smoke.sh https://stock-monitoring.whchoi.net stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
 배포로 Outputs가 바뀌었으면 새 값을 사용한다. 검사 1~4은 CloudFront 경유 정상 동작, 검사 5는 ALB 직접 접근 차단(403 또는 타임아웃 = 통과)을 확인한다.
@@ -57,7 +57,7 @@ If the deploy changed the outputs, use the new values. Checks 1-4 assert service
 
 - 배포 대상과 위치 / what was deployed and where (StockMonitoringStack, ap-northeast-2)
 - 스모크 테스트 결과 / smoke test results
-- 서비스 URL / service URL: https://d2wa9w1vbqlndl.cloudfront.net
+- 서비스 URL / service URL: https://stock-monitoring.whchoi.net
 
 ## 오류 복구 / Error Recovery
 

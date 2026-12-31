@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Restore `stock-monitoring.whchoi.net`. The v0.2.0 deployment erased the alias and certificate that had been attached in the CloudFront console, so the domain failed with a certificate error from 2026-12-27. Both now live in the CDK stack, and the smoke test runs against this domain
 - Bring back gold, silver, copper and WTI: from 2026-12-30 Yahoo answered the 5-day window of commodity futures with no rows. Indicators now ask for one month first and try the other window once when a symbol comes back empty
 - Pin pandas to the tested 3.0.5. The image had been installing 3.1, whose deprecation warnings from yfinance grew the application log from about 10,000 to 200,000 lines a day
 
@@ -129,6 +130,7 @@ First production release.
 ## [Unreleased]
 
 ### Fixed
+- `stock-monitoring.whchoi.net` 접속 복구. v0.2.0 배포가 CloudFront 콘솔에서 연결했던 별칭과 인증서를 지워 2026-12-27부터 인증서 오류로 접속되지 않았다. 이제 둘 다 CDK 스택에서 관리하고 스모크 테스트도 이 도메인으로 실행한다
 - 금, 은, 구리, WTI 지표를 복구했습니다. 2026-12-30부터 Yahoo가 원자재 선물의 5일 조회에 빈 결과를 줬습니다. 지표는 이제 1개월을 먼저 조회하고 빈 심볼만 다른 기간으로 한 번 더 조회합니다
 - pandas를 테스트한 버전인 3.0.5로 고정했습니다. 이미지에 3.1이 설치되면서 yfinance의 사용 중단 예고 경고가 쌓여 앱 로그가 하루 약 1만 줄에서 20만 줄로 늘었습니다
 
