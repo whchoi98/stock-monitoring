@@ -7,7 +7,7 @@ Real-time stock monitoring dashboard on Yahoo Finance data — quotes, charts, f
 
 - 프로덕션 / Production: https://stock-monitoring.whchoi.net (`ap-northeast-2`, `StockMonitoringStack`, CloudFront `d2wa9w1vbqlndl.cloudfront.net`)
 - 데이터 소스: Yahoo Finance (yfinance) — KRX Open API는 키 미승인으로 보류 / KRX Open API deferred (key not approved)
-- 종목: 미국 100 + 한국 100기업, 시장별 단일 시세·시총 배치 + 누락분 순차 폴백 / 100 US + 100 KR curated companies, batch quotes/caps with serial fallback.
+- 종목: 미국 101 + 한국 100기업, 시장별 단일 시세·시총 배치 + 누락분 순차 폴백 / 101 US + 100 KR curated companies, batch quotes/caps with serial fallback.
 - AI 분석: Amazon Bedrock `global.anthropic.claude-sonnet-5-6`
 - 설계 근거 / Design spec: `docs/superpowers/specs/2026-08-01-stock-monitoring-design.md`
 
@@ -16,12 +16,12 @@ Real-time stock monitoring dashboard on Yahoo Finance data — quotes, charts, f
 ### Backend (`backend/`)
 - Python 3.12, FastAPI + uvicorn (**단일 워커 고정** — L1 캐시·AI 세마포어가 프로세스 단위 / single worker is load-bearing), pydantic v2
 - yfinance (시세/재무), httpx (RSS/기사 조회), boto3 (DynamoDB·Bedrock), defusedxml (RSS 파싱 — 엔티티 확장 DoS 차단), exchange_calendars (휴장일·조기 폐장)
-- 테스트 / Tests: pytest 549개 (`backend/tests/`)
+- 테스트 / Tests: pytest 552개 (`backend/tests/`)
 
 ### Frontend (`frontend/`)
 - React 19 + TypeScript (strict) + Vite 8
 - @tanstack/react-query (서버 상태·폴링), react-router-dom 7.18.8, lightweight-charts, react-markdown, @fontsource/pretendard
-- 테스트 / Tests: vitest + @testing-library/react 625개 (colocated `.test.tsx`) · Playwright 브라우저 회귀 35개 · 린트 / Lint: oxlint
+- 테스트 / Tests: vitest + @testing-library/react 632개 (colocated `.test.tsx`) · Playwright 브라우저 회귀 35개 · 린트 / Lint: oxlint
 - UI: 터미널 디자인 언어 (ADR-001) — 패널 그리드 워크스페이스, 마켓 스트립, 워치리스트 레일, 앰버 액센트, JetBrains Mono 숫자 / Terminal design language: panel-grid workspace, market strip, watchlist rail, amber accent, mono numerals
 
 ### Infrastructure (`infra/`)
@@ -65,8 +65,8 @@ Makefile              - build(프론트→backend/static) / run(:8000) / test(�
 
 ```bash
 # 테스트 / Tests
-cd backend && .venv/bin/pytest -q          # 백엔드 (549)
-cd frontend && npx vitest run              # 프론트 (625)
+cd backend && .venv/bin/pytest -q          # 백엔드 (552)
+cd frontend && npx vitest run              # 프론트 (632)
 make test                                  # 전체 (두 스위트 모두 실행 후 종합 판정)
 cd infra && .venv/bin/python -m pytest -q tests   # 인프라 템플릿 (15)
 # CI: .github/workflows/ci.yml — push/PR마다 위 스위트 + tsc -b + oxlint
@@ -159,7 +159,7 @@ Per-layer implementation details; read the matching doc before touching a layer.
 <!-- AUTO-MANAGED:references -->
 - [Infrastructure / 인프라](docs/reference/infrastructure.md) — CloudFront → ALB → Fargate(ARM64) 런타임 토폴로지, Dockerfile, 알람, 스모크
 - [Data / 데이터](docs/reference/data.md) — L1(메모리)+L2(DynamoDB) 계층 캐시, single-flight 락, TTL 표, 가격 오버레이
-- [Stock universe / 종목 목록](docs/reference/stock-universe.md) — 미국 100·한국 100기업, 선정 기준·출처·기존 심볼 별칭
+- [Stock universe / 종목 목록](docs/reference/stock-universe.md) — 미국 101·한국 100기업, 선정 기준·출처·기존 심볼 별칭
 - [API](docs/reference/api.md) — FastAPI 라우트, envelope 규약, 심볼 유니버스, 오류 문구, SPA 서빙
 - [IaC](docs/reference/iac.md) — CDK 단일 스택, VPC lookup 고정, 오리진 시크릿, origin request policy
 - [Frontend](docs/reference/frontend.md) — React SPA 구조, 쿼리 훅·폴링, AI 스트리밍·자유 질의, 한글·초성 검색, 브라우저 전용 사용자 상태 스토어, PWA(앱 셸 워커·prompt 업데이트), ApiError 분기, 빌드 경로

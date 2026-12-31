@@ -16,12 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Add five menus on real data (ADR-006): **종목 찾기** (ten presets, sorting, sector and Korean-name filters), **비교** (up to four stocks across both markets, rebased to 0%, with a metrics table), **글로벌** (58 indices, currencies, yields, commodities, coins and ETFs), **캘린더** (earnings dates and US/KR economic releases in Korean time) and **포트폴리오** (gains, weights and price alerts, stored only in the browser)
+- Add five menus on real data (ADR-006): **종목 찾기** (ten presets, sorting, sector and Korean-name filters), **비교** (up to five stocks across both markets, rebased to 0%, with a metrics table), **글로벌** (58 indices, currencies, yields, commodities, coins and ETFs), **캘린더** (earnings dates and US/KR economic releases in Korean time) and **포트폴리오** (gains, weights and price alerts, stored only in the browser)
 - Add `GET /api/market/metrics`, `/api/market/global` and `/api/market/calendar`, fetched only while a screen asks for them
 - Add a compare link to the stock header
+- Add Anthropic (`ANT`, listed on Nasdaq on 2026-11-19), making 101 US companies, and a ready-made comparison of generative AI companies. Amazon joins the large US technology set
 
 ### Fixed
 - Stop blank screens during deployments (ADR-007). While tasks are replaced, the old one answered 404 for the new version's scripts. Static assets now come from S3, are uploaded before the replacement and are never deleted; the smoke test checks that they do
+- Show no value for a period return longer than the stock's history. The calculation had used the first close instead, which would label six weeks of trading as a one-year return
+- Find Korean names whichever of ㅐ and ㅔ is typed ("엔트로픽" finds 앤트로픽)
 - Colour the period returns on the stock screen by direction; the shared stat style had been overriding it
 - Restore `stock-monitoring.whchoi.net`. The v0.2.0 deployment erased the alias and certificate that had been attached in the CloudFront console, so the domain failed with a certificate error from 2026-12-27. Both now live in the CDK stack, and the smoke test runs against this domain
 - Bring back gold, silver, copper and WTI: from 2026-12-30 Yahoo answered the 5-day window of commodity futures with no rows. Indicators now ask for one month first and try the other window once when a symbol comes back empty
@@ -145,12 +148,15 @@ First production release.
 ## [Unreleased]
 
 ### Added
-- 실제 데이터로 동작하는 메뉴 다섯 개 추가(ADR-006): **종목 찾기**(조건 10개, 정렬, 업종과 한글 이름 필터), **비교**(두 시장의 종목 네 개까지 0% 기준 수익률과 지표 표), **글로벌**(지수, 환율, 금리, 원자재, 가상자산, ETF 58개), **캘린더**(실적 예정일과 미국·한국 경제지표, 한국 시각), **포트폴리오**(손익, 비중, 가격 알림, 브라우저에만 저장)
+- 실제 데이터로 동작하는 메뉴 다섯 개 추가(ADR-006): **종목 찾기**(조건 10개, 정렬, 업종과 한글 이름 필터), **비교**(두 시장의 종목 다섯 개까지 0% 기준 수익률과 지표 표), **글로벌**(지수, 환율, 금리, 원자재, 가상자산, ETF 58개), **캘린더**(실적 예정일과 미국·한국 경제지표, 한국 시각), **포트폴리오**(손익, 비중, 가격 알림, 브라우저에만 저장)
 - 화면이 요청할 때만 조회하는 `GET /api/market/metrics`, `/api/market/global`, `/api/market/calendar` 추가
 - 종목 헤더에 비교 화면으로 가는 링크 추가
+- 앤트로픽(`ANT`, 2026-11-19 나스닥 상장)을 추가해 미국 종목이 101개가 됐고, 비교 화면에 생성형 AI 묶음을 추가했다. 미국 대형 기술주 묶음에는 아마존을 포함했다
 
 ### Fixed
 - 배포 중 화면이 비던 문제 해결(ADR-007). 태스크가 교체되는 동안 이전 태스크가 새 버전의 스크립트에 404로 답했다. 정적 파일을 S3에서 제공하고 교체 전에 올리며 지우지 않는다. 스모크 테스트가 S3에서 오는지 확인한다
+- 이력이 기간보다 짧은 종목의 기간수익률은 값 없음으로 표시한다. 이전에는 첫 종가로 대신 계산해 상장 6주 된 종목의 수익률이 1년 수익률로 나올 수 있었다
+- 한글 이름 검색에서 ㅐ와 ㅔ를 구분하지 않는다("엔트로픽"으로 앤트로픽을 찾는다)
 - 종목 화면의 기간수익률에 등락 색 적용. 공용 통계 셀의 본문색이 등락 색을 덮고 있었다
 - `stock-monitoring.whchoi.net` 접속 복구. v0.2.0 배포가 CloudFront 콘솔에서 연결했던 별칭과 인증서를 지워 2026-12-27부터 인증서 오류로 접속되지 않았다. 이제 둘 다 CDK 스택에서 관리하고 스모크 테스트도 이 도메인으로 실행한다
 - 금, 은, 구리, WTI 지표를 복구했습니다. 2026-12-30부터 Yahoo가 원자재 선물의 5일 조회에 빈 결과를 줬습니다. 지표는 이제 1개월을 먼저 조회하고 빈 심볼만 다른 기간으로 한 번 더 조회합니다

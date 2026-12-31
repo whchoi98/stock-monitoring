@@ -19,7 +19,7 @@ Real-time stock monitoring dashboard on Yahoo Finance data — quotes, charts, f
 
 stock-monitoring is a real-time stock monitoring web service built on Yahoo Finance data. It tracks US and Korean market indices, 200 major stocks, economic indicators, and financial news, and provides AI-powered stock and news-article analysis through Amazon Bedrock. The service runs on AWS as a single CDK stack (CloudFront → ALB → ECS Fargate + DynamoDB) with a tiered cache that keeps upstream API calls to a minimum.
 
-The [stock universe](docs/reference/stock-universe.md) contains **100 US and 100 Korean companies** selected for this dashboard; it is not a live market-cap ranking. Quotes and market caps use one batch request per market, with bounded serial fallback for missing quotes. Existing Korean ticker aliases, watchlists and price alerts remain usable.
+The [stock universe](docs/reference/stock-universe.md) contains **101 US and 100 Korean companies** selected for this dashboard; it is not a live market-cap ranking. Quotes and market caps use one batch request per market, with bounded serial fallback for missing quotes. Existing Korean ticker aliases, watchlists and price alerts remain usable.
 
 ## Current baseline · v0.2.0 · 2026-12-27
 
@@ -28,10 +28,10 @@ Release [v0.2.0](https://github.com/whchoi98/stock-monitoring/releases/tag/v0.2.
 ## Features
 
 - **Market workbench** — prominent US/KR/watch navigation preserved in the URL, a tracked-universe breadth summary including unchanged stocks, and clickable leaders. Combine unlimited symbol/Korean-name/initial search with sector and movement filters, sort missing values last, export the displayed rows as UTF-8 CSV, and remember table density. Phones offer a compact view plus “전체 열” for all columns and sorting.
-- **Exploration menus (ADR-006)** — a stock screener with ten presets, a comparison of up to four stocks across both markets rebased to 0%, a global board of 58 assets (indices, FX, Treasury yields, commodities, crypto, ETFs), a calendar of earnings dates and US/KR economic releases in Korean time, and a portfolio kept only in the browser. None of them calls the AI.
+- **Exploration menus (ADR-006)** — a stock screener with ten presets, a comparison of up to five stocks across both markets rebased to 0%, a global board of 58 assets (indices, FX, Treasury yields, commodities, crypto, ETFs), a calendar of earnings dates and US/KR economic releases in Korean time, and a portfolio kept only in the browser. None of them calls the AI.
 - **Recoverable monitoring** — failed refreshes retain the last data alongside a retry notice; both watchlist markets refresh every 45 seconds, partial results stay usable, and in-flight lookups are distinguished from empty results. GET requests have a 30-second deadline and cancellation. The strip, news timestamps and footer clock use KST.
 
-- **Real-time market workspace** — US (S&P 500, NASDAQ, DOW) and KR (KOSPI, KOSDAQ) indices, 200 tracked stocks (US 100 + KR 100) and 11 economic indicators (oil, metals, FX, US 10Y, BTC/ETH) refreshed on a market-hours-aware schedule (45 s quotes / 120 s news); a sticky market strip with an indicator crawl, a MACRO panel, sector heat bars and a quote monitor with US / KR / ★watch scope tabs
+- **Real-time market workspace** — US (S&P 500, NASDAQ, DOW) and KR (KOSPI, KOSDAQ) indices, 201 tracked stocks (US 101 + KR 100) and 11 economic indicators (oil, metals, FX, US 10Y, BTC/ETH) refreshed on a market-hours-aware schedule (45 s quotes / 120 s news); a sticky market strip with an indicator crawl, a MACRO panel, sector heat bars and a quote monitor with US / KR / ★watch scope tabs
 - **Interactive price charts** — Candlestick charts over 1W / 1M / 3M / 6M / 1Y / 5Y (1W in hourly bars, 5Y in weekly bars) rendered with lightweight-charts: MA5/MA20, Bollinger Bands, golden/dead-cross markers, LVL reference lines (previous close, 52-week high/low), and volume, RSI(14) and MACD(12,26,9) sub-panes sharing one crosshair, and a candle ⇄ OHLC data-table view
 - **Fundamentals and news** — Per-stock financial metrics plus a US/KR RSS news wire with language tabs (all / 한국어 / English) and a title-keyword filter; article bodies are fetched behind SSRF guards, a 20 s total fetch deadline and a 2 MB decompressed-size cap with decompression-bomb bounds
 - **Article-analysis entry** — Open `/articles`, enter a public article URL, optionally add its title and select the language, then submit. Opening the form makes no AI request; article links reuse the same SSE result screen.
@@ -138,7 +138,7 @@ stock-monitoring/
       services/          # Yahoo Finance data, charts, fundamentals, news, simulation, summary, Bedrock AI
       cache/             # Tiered cache (in-memory L1 + DynamoDB L2 + single-flight orchestration)
       core/              # Config (symbol universe, Korean names, TTLs, env), scheduler, market hours
-    tests/               # pytest suite (549)
+    tests/               # pytest suite (552)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API client, react-query hooks, SSE AI-stream hooks, types
@@ -162,13 +162,13 @@ stock-monitoring/
 ## Testing
 
 ```bash
-# Run all tests (backend + frontend) — 549 pytest + 625 vitest
+# Run all tests (backend + frontend) — 552 pytest + 632 vitest
 make test
 
-# Backend only (pytest, 549 tests)
+# Backend only (pytest, 552 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 625 tests) + type check + lint
+# Frontend only (vitest, 632 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days
@@ -222,9 +222,9 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 ## 개요
 
-stock-monitoring은 Yahoo Finance 데이터를 기반으로 한 실시간 주식 모니터링 웹 서비스입니다. 미국·한국 시장 지수, 주요 200개 종목, 경제 지표, 금융 뉴스를 추적하며 Amazon Bedrock 기반의 종목·뉴스 기사 AI 분석을 제공합니다. AWS 위에서 단일 CDK 스택(CloudFront → ALB → ECS Fargate + DynamoDB)으로 운영되며, 계층형 캐시로 업스트림 API 호출을 최소화합니다.
+stock-monitoring은 Yahoo Finance 데이터를 기반으로 한 실시간 주식 모니터링 웹 서비스입니다. 미국·한국 시장 지수, 주요 201개 종목, 경제 지표, 금융 뉴스를 추적하며 Amazon Bedrock 기반의 종목·뉴스 기사 AI 분석을 제공합니다. AWS 위에서 단일 CDK 스택(CloudFront → ALB → ECS Fargate + DynamoDB)으로 운영되며, 계층형 캐시로 업스트림 API 호출을 최소화합니다.
 
-[종목 목록](docs/reference/stock-universe.md)은 대시보드용으로 선정한 **미국 100기업·한국 100기업**이며 실시간 시가총액 순위는 아닙니다. 시장별 한 번의 배치 요청으로 시세·시총을 받고 누락 종목만 제한 시간 안에서 순차 보완합니다. 기존 한국 종목 주소·관심 목록·가격 알림도 유지합니다.
+[종목 목록](docs/reference/stock-universe.md)은 대시보드용으로 선정한 **미국 101기업·한국 100기업**이며 실시간 시가총액 순위는 아닙니다. 시장별 한 번의 배치 요청으로 시세·시총을 받고 누락 종목만 제한 시간 안에서 순차 보완합니다. 기존 한국 종목 주소·관심 목록·가격 알림도 유지합니다.
 
 ## 현재 기준 · v0.2.0 · 2026-12-27
 
@@ -233,15 +233,15 @@ stock-monitoring은 Yahoo Finance 데이터를 기반으로 한 실시간 주식
 ## 주요 기능
 
 - **시장 탐색 도구** — 상단의 미국/한국/관심 선택을 URL에 보존하고, 보합을 포함한 추적 종목 요약과 상세로 연결되는 순위 목록을 제공합니다. 한글·초성·영문 검색, 섹터·등락 필터, 결측값을 마지막에 두는 정렬, 화면 순서 그대로의 CSV 내보내기, 표 밀도 저장을 지원합니다. 모바일의 “전체 열” 버튼으로 모든 컬럼과 정렬에 접근할 수 있습니다.
-- **탐색 메뉴 (ADR-006)** — 조건 10개로 종목을 고르는 종목 찾기, 두 시장의 종목을 네 개까지 0% 기준으로 겹쳐 보는 비교, 자산 58개(지수, 환율, 국채 금리, 원자재, 가상자산, ETF)의 글로벌, 실적 예정일과 미국·한국 경제지표를 한국 시각으로 보여 주는 캘린더, 브라우저에만 저장하는 포트폴리오를 제공합니다. 다섯 화면 모두 AI를 호출하지 않습니다.
+- **탐색 메뉴 (ADR-006)** — 조건 10개로 종목을 고르는 종목 찾기, 두 시장의 종목을 다섯 개까지 0% 기준으로 겹쳐 보는 비교, 자산 58개(지수, 환율, 국채 금리, 원자재, 가상자산, ETF)의 글로벌, 실적 예정일과 미국·한국 경제지표를 한국 시각으로 보여 주는 캘린더, 브라우저에만 저장하는 포트폴리오를 제공합니다. 다섯 화면 모두 AI를 호출하지 않습니다.
 - **갱신 실패에서 복구** — 마지막 데이터를 유지하면서 재시도를 제공하고, 관심 목록의 두 시장을 모두 45초마다 갱신합니다. 일부 시장만 도착한 상태, 조회 실패, 빈 결과를 구분하며 GET 요청은 30초 제한시간과 취소를 지원합니다. 스트립·뉴스·상태 바 시각은 KST로 통일했습니다.
 
-- **실시간 시장 워크스페이스** — 미국(S&P 500, NASDAQ, DOW)·한국(KOSPI, KOSDAQ) 지수, 추적 종목 200개(미국 100 + 한국 100), 경제 지표 11종(원유·금속·환율·미 10년물·BTC/ETH)을 장 운영 시간 인지 스케줄(시세 45초 / 뉴스 120초)로 갱신; 지표 크롤이 흐르는 상단 마켓 스트립, MACRO 패널, 섹터 등락 막대, 미국 / 한국 / ★관심 스코프 탭이 있는 시세 표
+- **실시간 시장 워크스페이스** — 미국(S&P 500, NASDAQ, DOW)·한국(KOSPI, KOSDAQ) 지수, 추적 종목 201개(미국 101 + 한국 100), 경제 지표 11종(원유·금속·환율·미 10년물·BTC/ETH)을 장 운영 시간 인지 스케줄(시세 45초 / 뉴스 120초)로 갱신; 지표 크롤이 흐르는 상단 마켓 스트립, MACRO 패널, 섹터 등락 막대, 미국 / 한국 / ★관심 스코프 탭이 있는 시세 표
 - **인터랙티브 가격 차트** — lightweight-charts 기반 1W / 1M / 3M / 6M / 1Y / 5Y(1주는 시간봉, 5년은 주봉) 캔들스틱 차트: MA5/MA20·볼린저 밴드·골든/데드 크로스 마커·LVL 기준선(전일 종가, 52주 고/저), 크로스헤어를 공유하는 거래량·RSI(14)·MACD(12,26,9) 보조 패널, 캔들 ⇄ OHLC 데이터 표 뷰 전환
 - **재무지표·뉴스** — 종목별 재무 지표와 언어 탭(전체 / 한국어 / English)·제목 키워드 필터를 갖춘 미국/한국 RSS 뉴스 와이어; 기사 본문 조회는 SSRF 가드, 총 데드라인 20초, 2MB 해제 크기 상한(압축 폭탄 방어)을 거친다
 - **기사 분석 입력 화면** — `/articles`에서 공개 기사 URL·선택 제목·언어를 입력하고 제출합니다. 입력 화면을 열기만 해서는 AI를 호출하지 않으며, 뉴스 링크도 같은 SSE 결과 화면을 사용합니다.
 - **Amazon Bedrock AI 분석** — Claude(`global.anthropic.claude-sonnet-5-6`) 기반 종목·뉴스 기사 분석을 SSE(`phase` → `delta`* → `final`)로 스트리밍; 종목 패널은 자유 질문(1~200자, 프리셋 포함)을 받아 정규화·프롬프트 울타리 처리 후 질문별로 캐시하며, IP당 레이트리밋·6시간 결과 캐시·전역 동시 실행 제한으로 비용을 방어
-- **한글 종목명 검색** — ⌘K / Ctrl+K / `/` 커맨드 바가 200개 유니버스를 심볼·영문명·한글 종목명(`name_ko`)으로 순위 매기며, 한글 음절·초성("ㅅㅅㅈㅈ" → 삼성전자)·IME 조합 중 혼합 입력을 모두 맞추고 KR 코드는 `.KS`/`.KQ` 접미사 없이도 맞춘다
+- **한글 종목명 검색** — ⌘K / Ctrl+K / `/` 커맨드 바가 201개 유니버스를 심볼·영문명·한글 종목명(`name_ko`)으로 순위 매기며, 한글 음절·초성("ㅅㅅㅈㅈ" → 삼성전자)·IME 조합 중 혼합 입력을 모두 맞추고 KR 코드는 `.KS`/`.KQ` 접미사 없이도 맞춘다
 - **관심 종목 ★·가격 알림 (브라우저 전용)** — 시세 표·워치리스트 레일·종목 헤더의 ★로 관심 종목을 모으고, 상향/하향 목표가 알림을 걸면 어느 화면에서든 양 시장을 폴링하며 판정해 한 번만 울린다(권한 허용 시 시스템 알림, 아니면 토스트). 관심 종목·알림·패널 접힘 상태는 `localStorage`에만 저장되며 백엔드는 모른다
 - **터미널 워크스페이스 UI (ADR-001)** — 모든 위젯이 접을 수 있는 `Panel` 그리드에 담기고, 상단 sticky 마켓 스트립·종목 화면의 워치리스트 레일·하단 상태 바(장 상태·폴링 주기·대기 알림·KST 시계·레이아웃 초기화)를 갖춘다; 다크/라이트 테마는 `<html data-theme>` 토큰으로만 전환, 앰버 액센트, 한국 관례 등락색(상승 빨강 / 하락 파랑)
 - **설치형 PWA (ADR-002)** — 웹 앱 매니페스트(다크 테마 색, 브랜드 마크 아이콘·maskable 포함)와 앱 셸만 담당하는 workbox 서비스 워커: 빌드 산출물 프리캐시, SPA 경로 오프라인 서빙, 폰트는 첫 사용 시 캐시, `/api/*`는 절대 캐시하지 않음(오프라인에서는 폴링이 멈춰 마지막 데이터 위에 상태 바 배지, 오프라인 최초 조회는 연결 복구 후 진행); 새 버전은 업데이트 토스트의 "새로 고침"을 눌러야 적용
@@ -343,7 +343,7 @@ stock-monitoring/
       services/          # Yahoo Finance 데이터, 차트, 재무지표, 뉴스, 시뮬레이션, 요약, Bedrock AI
       cache/             # 계층형 캐시 (인메모리 L1 + DynamoDB L2 + single-flight 오케스트레이션)
       core/              # 설정(심볼 유니버스·한글 종목명·TTL·env), 스케줄러, 장 운영 시간
-    tests/               # pytest 테스트 (549)
+    tests/               # pytest 테스트 (552)
   frontend/              # React 19 + TypeScript + Vite 8
     src/
       api/               # API 클라이언트, react-query 훅, SSE AI 스트림 훅, 타입
@@ -367,13 +367,13 @@ stock-monitoring/
 ## 테스트
 
 ```bash
-# Run all tests (backend + frontend) — 549 pytest + 625 vitest
+# Run all tests (backend + frontend) — 552 pytest + 632 vitest
 make test
 
-# Backend only (pytest, 549 tests)
+# Backend only (pytest, 552 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 625 tests) + type check + lint
+# Frontend only (vitest, 632 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days

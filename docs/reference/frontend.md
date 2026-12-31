@@ -31,7 +31,7 @@ A React 19 + React Router 7.18.8 + TypeScript (strict) SPA built with Vite 8, la
 - **Polling only via the two exported constants** (45s quotes / 120s news); hand-rolled `setInterval` is forbidden.
 - **UI branches on `ApiError.status`/`detail`** (429 `rate_limited`, 503 `ai_unavailable`, 500 `ai_failed`, 502 `article_unavailable`); `readDetail` never throws even on HTML error bodies from ALB/CloudFront.
 - **Deploy build goes into the backend**: `npm run build:deploy` outputs to `backend/static`, which FastAPI serves (`make build` wraps this).
-- **Tests colocated** as `.test.tsx`/`.test.ts` next to the code (vitest, 625 tests); lint is oxlint.
+- **Tests colocated** as `.test.tsx`/`.test.ts` next to the code (vitest, 632 tests); lint is oxlint.
 - **Symbol search loads nothing until focused**: `SymbolSearch` calls `useSymbolUniverse(focused)`; `⌘K`/`Ctrl+K`/`/` focus it, ↑↓ select, Enter navigates to `/stocks/:symbol`. It is an ARIA 1.2 combobox (input `combobox`, list `listbox`, `aria-activedescendant`).
 - **The watchlist rail follows the detail's `market`**, never a guess from the symbol suffix; `StockDetail` mounts it only once the detail has arrived and remounts it (`key={market}`) on a cross-market switch.
 - **Legacy KR bookmarks and browser state:** `lib/symbols.ts` provides `canonicalSymbol` with exactly five corrections: `259960.KQ → 259960.KS`, `326030.KQ → 326030.KS`, `323410.KQ → 323410.KS`, `361610.KQ → 361610.KS`, and `352820.KQ → 352820.KS`. Watchlist loading resolves aliases and deduplicates in first-seen order; membership checks and toggles use the same mapping. Alert loading changes only `symbol`, preserving IDs, targets, directions and firing history; new alerts also use canonical symbols. `StockDetail` resolves its route parameter before passing it to data hooks and widgets, so old URLs remain usable and saved alerts stay visible. Unlisted symbols, including `247540.KQ`, remain unchanged; this map never infers market or currency.
@@ -60,8 +60,8 @@ A React 19 + React Router 7.18.8 + TypeScript (strict) SPA built with Vite 8, la
 
 - **Shell:** `MENU` in `App.tsx` lists seven entries and `main.tsx` loads the five new pages lazily. Below 1200px the brand text is hidden, below 900px the menu takes its own row, and at 360px all seven still fit without scrolling.
 - **Queries:** `useMetrics(market)`, `useGlobalMarkets()` and `useEconomicCalendar()` poll with `NEWS_POLL_MS`; the server's TTL decides when a poll reaches Yahoo. `useStocks` and `useCharts` read several symbols through `useQueries` on the stock screen's own keys, so a comparison reuses what is already loaded.
-- **Screener:** `lib/screener.ts` joins quotes and metrics and holds the presets. Market and preset live in the address (`?market=kr&p=dividend`). A pending metric shows "…", a missing one "—", and a failed lookup is announced under every preset. The checkbox hands up to four stocks to the comparison.
-- **Comparison:** `lib/compare.ts` keeps the symbols in the address (`?s=NVDA,005930.KS&period=1y`), rebases every series to 0% at the first common date and joins the two markets' calendars. A stock keeps its colour slot when another is removed.
+- **Screener:** `lib/screener.ts` joins quotes and metrics and holds the presets. Market and preset live in the address (`?market=kr&p=dividend`). A pending metric shows "…", a missing one "—", and a failed lookup is announced under every preset. The checkbox hands up to five stocks to the comparison.
+- **Comparison:** `lib/compare.ts` keeps the symbols in the address (`?s=NVDA,005930.KS&period=1y`), rebases every series to 0% at the first common date and joins the two markets' calendars. A stock keeps its colour slot when another is removed. `MAX_COMPARE` (5) equals the number of `--series-*` tokens, checked by a test. A recent listing moves the common start for everyone, so `lateStarters` names it under the chart.
 - **Global:** `AssetList` drops the 52-week column when no asset in the group has a range (US Treasuries). Panels flow in CSS columns.
 - **Calendar:** `lib/calendar.ts` groups earnings and releases by the date in Seoul. `formatReading` spells scaled units out (181 thousand reads "181,000명").
 - **Portfolio:** `portfolioStore.ts` keeps `{symbol, quantity, avgPrice}` in `localStorage` (`stock-monitoring:portfolio`). `valuate` totals in won with the strip's `KRW=X` rate, or per currency when the rate is missing. Deleting a holding can be undone.
@@ -126,7 +126,7 @@ React 19 + React Router 7.18.8 + TypeScript(strict) SPA, Vite 8 빌드, **터미
 - **폴링은 export된 상수 두 개만** (시세 45초 / 뉴스 120초). 수동 `setInterval` 금지.
 - **화면은 `ApiError.status`/`detail`로 분기** (429 `rate_limited`, 503 `ai_unavailable`, 500 `ai_failed`, 502 `article_unavailable`). `readDetail`은 ALB/CloudFront의 HTML 오류 본문에서도 절대 throw하지 않는다.
 - **배포 빌드는 백엔드로**: `npm run build:deploy`가 `backend/static`에 출력, FastAPI가 서빙 (`make build`가 래핑).
-- **테스트는 colocated** `.test.tsx`/`.test.ts` (vitest, 625개). 린트는 oxlint.
+- **테스트는 colocated** `.test.tsx`/`.test.ts` (vitest, 632개). 린트는 oxlint.
 - **종목 검색은 포커스 전까지 아무것도 요청하지 않는다**: `SymbolSearch`가 `useSymbolUniverse(focused)`를 부른다. `⌘K`/`Ctrl+K`/`/`로 포커스, ↑↓ 선택, Enter로 `/stocks/:symbol` 이동. ARIA 1.2 콤보박스(입력 `combobox`, 목록 `listbox`, `aria-activedescendant`).
 - **워치리스트 레일은 상세의 `market`을 따른다** — 심볼 접미사로 추측하지 않는다. `StockDetail`은 상세가 도착한 뒤에만 레일을 마운트하고, 시장이 바뀌는 전환에는 `key={market}`으로 다시 마운트한다.
 - **이전 한국 종목 URL과 브라우저 저장값:** `lib/symbols.ts`의 `canonicalSymbol`은 `259960.KQ → 259960.KS`, `326030.KQ → 326030.KS`, `323410.KQ → 323410.KS`, `361610.KQ → 361610.KS`, `352820.KQ → 352820.KS` 다섯 건만 정정한다. 관심 목록을 읽을 때 별칭을 합치고 처음 추가한 순서대로 중복을 제거하며, 포함 여부 확인과 토글에도 같은 매핑을 쓴다. 알림은 읽을 때 `symbol`만 바꿔 ID·목표가·방향·발동 이력을 보존하고 새 알림도 정정된 심볼로 만든다. `StockDetail`은 데이터 훅과 위젯에 넘기기 전에 라우트 심볼을 정정하므로 이전 URL과 저장된 알림을 계속 사용할 수 있다. `247540.KQ` 등 목록 밖 심볼은 그대로 두며 시장·통화를 추측하지 않는다.
@@ -155,8 +155,8 @@ React 19 + React Router 7.18.8 + TypeScript(strict) SPA, Vite 8 빌드, **터미
 
 - **셸:** `App.tsx`의 `MENU`에 메뉴 일곱 개가 있고 `main.tsx`가 새 화면 다섯 개를 지연 로딩한다. 1200px 아래에서는 브랜드 글자를 숨기고 900px 아래에서는 메뉴가 한 줄을 따로 쓴다. 360px에서도 일곱 개가 스크롤 없이 보인다.
 - **쿼리:** `useMetrics(market)`, `useGlobalMarkets()`, `useEconomicCalendar()`는 `NEWS_POLL_MS`로 폴링하고 Yahoo까지 조회할지는 서버 TTL이 정한다. `useStocks`와 `useCharts`는 `useQueries`로 여러 종목을 종목 화면과 같은 키에서 읽으므로 이미 받은 데이터를 다시 요청하지 않는다.
-- **종목 찾기:** `lib/screener.ts`가 시세와 지표를 합치고 조건을 정의한다. 시장과 조건은 주소(`?market=kr&p=dividend`)에 있다. 아직 받지 못한 지표는 "…", 없는 값은 "—"로 구분하고 조회 실패는 어떤 조건에서도 알린다. 체크박스로 고른 종목을 네 개까지 비교 화면으로 넘긴다.
-- **비교:** `lib/compare.ts`가 종목을 주소(`?s=NVDA,005930.KS&period=1y`)에 두고 모든 곡선을 첫 공통 날짜의 0%로 맞추며 두 시장의 거래일을 합친다. 종목 하나를 빼도 나머지 종목의 색은 바뀌지 않는다.
+- **종목 찾기:** `lib/screener.ts`가 시세와 지표를 합치고 조건을 정의한다. 시장과 조건은 주소(`?market=kr&p=dividend`)에 있다. 아직 받지 못한 지표는 "…", 없는 값은 "—"로 구분하고 조회 실패는 어떤 조건에서도 알린다. 체크박스로 고른 종목을 다섯 개까지 비교 화면으로 넘긴다.
+- **비교:** `lib/compare.ts`가 종목을 주소(`?s=NVDA,005930.KS&period=1y`)에 두고 모든 곡선을 첫 공통 날짜의 0%로 맞추며 두 시장의 거래일을 합친다. 종목 하나를 빼도 나머지 종목의 색은 바뀌지 않는다. `MAX_COMPARE`(5)는 `--series-*` 토큰 수와 같고 테스트로 검사한다. 상장한 지 얼마 안 된 종목은 모두의 시작일을 늦추므로 `lateStarters`가 찾아 차트 아래에 이름을 밝힌다.
 - **글로벌:** `AssetList`는 묶음 전체에 52주 범위가 없으면(미국 국채) 그 칸을 만들지 않는다. 패널은 CSS 다단으로 배치한다.
 - **캘린더:** `lib/calendar.ts`가 실적과 경제지표를 한국 날짜로 묶는다. `formatReading`은 배율 단위를 풀어 쓴다(181천 명은 "181,000명").
 - **포트폴리오:** `portfolioStore.ts`가 `{symbol, quantity, avgPrice}`를 `localStorage`의 `stock-monitoring:portfolio`에 둔다. `valuate`는 스트립의 `KRW=X` 환율로 원화 합계를 내고 환율이 없으면 통화별로 나눈다. 삭제는 되돌릴 수 있다.

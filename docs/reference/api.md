@@ -18,7 +18,7 @@ The FastAPI layer serves everything under `/api/*` and falls back to the SPA (`i
 | Exploration routes | `backend/app/api/insights.py` | `GET /api/market/metrics?market=us\|kr` (52-week range, averages, dividend, rating, earnings date), `GET /api/market/global` (58 assets), `GET /api/market/calendar` (US/KR releases, one week back and three ahead). Fetched on demand, never pre-warmed; a short batch is a `Partial` ([ADR-006](../decisions/ADR-006-exploration-menus.md)) |
 | Stock routes | `backend/app/api/stocks.py` | `GET /api/stocks/{symbol}` (+ `/chart?period=`, `/news`, `/orderbook`, `/investors`); price overlay; simulated data flagged |
 | AI routes | `backend/app/api/ai.py` | `POST /api/ai/stocks/{symbol}` (optional JSON body `{"question": "…"}`, 1–200 chars after normalisation; 422 otherwise), `POST /api/ai/articles` — the only `text/event-stream` responses (`phase` → `delta`* → `final`; §3), cost defense in [agent-llm.md](agent-llm.md) |
-| Shared deps | `backend/app/api/deps.py` | `get_state`, `resolve_symbol` (universe gate, 404 outside US 100 + KR 100), cache key builders, `cached()` wrapper (503 + source degraded on failure; a fetcher returning `Partial` is cached and served but still degrades the source) |
+| Shared deps | `backend/app/api/deps.py` | `get_state`, `resolve_symbol` (universe gate, 404 outside US 101 + KR 100), cache key builders, `cached()` wrapper (503 + source degraded on failure; a fetcher returning `Partial` is cached and served but still degrades the source) |
 | Rate limiter | `backend/app/api/ratelimit.py` | `SlidingWindowLimiter` used by the AI routes |
 | Models | `backend/app/models.py` | Pydantic response models + the `envelope()` helper; `Quote`/`StockDetailResponse` carry `name_ko` (Korean stock name from `config.STOCK_NAMES_KO`, `null` when the customary name has no Hangul), `StockQuestionRequest` normalises the optional AI question |
 | App context | `backend/app/state.py` | `AppState`: tiered cache handle + per-source status (`mark_source`) |
@@ -72,7 +72,7 @@ FastAPI 계층은 `/api/*` 전체를 서빙하고, API가 아닌 GET/HEAD 경로
 | 탐색 라우트 | `backend/app/api/insights.py` | `GET /api/market/metrics?market=us\|kr`(52주 범위, 이동평균, 배당, 의견, 실적 예정일), `GET /api/market/global`(자산 58개), `GET /api/market/calendar`(미국·한국 발표 일정, 지난 1주와 앞으로 3주). 화면이 요청할 때만 조회하고 선제 갱신하지 않으며 일부만 받으면 `Partial`이다 ([ADR-006](../decisions/ADR-006-exploration-menus.md)) |
 | 종목 라우트 | `backend/app/api/stocks.py` | `GET /api/stocks/{symbol}` (+ `/chart?period=`, `/news`, `/orderbook`, `/investors`). 가격 오버레이, 시뮬레이션 표시 |
 | AI 라우트 | `backend/app/api/ai.py` | `POST /api/ai/stocks/{symbol}`(선택 JSON 본문 `{"question": "…"}`, 정규화 후 1~200자, 아니면 422), `POST /api/ai/articles` — 유일한 `text/event-stream` 응답(`phase` → `delta`* → `final`, §3). 비용 방어 상세는 [agent-llm.md](agent-llm.md) |
-| 공용 의존성 | `backend/app/api/deps.py` | `get_state`, `resolve_symbol`(유니버스 게이트 — US 100 + KR 100 밖은 404), 캐시 키 빌더, `cached()` 래퍼(실패 시 503 + 소스 degraded. fetcher가 `Partial`을 반환하면 값은 캐시·서빙하되 소스는 degraded) |
+| 공용 의존성 | `backend/app/api/deps.py` | `get_state`, `resolve_symbol`(유니버스 게이트 — US 101 + KR 100 밖은 404), 캐시 키 빌더, `cached()` 래퍼(실패 시 503 + 소스 degraded. fetcher가 `Partial`을 반환하면 값은 캐시·서빙하되 소스는 degraded) |
 | 레이트리미터 | `backend/app/api/ratelimit.py` | AI 라우트가 쓰는 `SlidingWindowLimiter` |
 | 모델 | `backend/app/models.py` | pydantic 응답 모델 + `envelope()` 헬퍼. `Quote`/`StockDetailResponse`에 `name_ko`(`config.STOCK_NAMES_KO`의 한글 종목명, 관용 표기에 한글이 없으면 `null`), `StockQuestionRequest`가 선택 AI 질문을 정규화 |
 | 앱 컨텍스트 | `backend/app/state.py` | `AppState`: 계층 캐시 핸들 + 소스별 상태(`mark_source`) |

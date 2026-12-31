@@ -42,7 +42,7 @@ The two AI endpoints carry this same envelope **inside their SSE `final` event**
 
 ## Symbols
 
-Routes with a `{symbol}` path parameter only accept the fixed universe of **US 100 + KR 100** symbols (case-insensitive, normalized to upper case):
+Routes with a `{symbol}` path parameter only accept the fixed universe of **US 101 + KR 100** symbols (case-insensitive, normalized to upper case):
 
 - US: plain tickers — `AAPL`, `MSFT`, `BRK-B`, …
 - KR: 6-digit code + exchange suffix — `005930.KS` (KOSPI), `247540.KQ` (KOSDAQ)
@@ -108,7 +108,7 @@ No parameters.
 GET /api/market/quotes?market=us
 ```
 
-Quotes for one market's configured 100-symbol universe. Responses can contain fewer rows under an upstream shortfall; clients must not assume exactly 100 rows.
+Quotes for one market's configured universe (101 US, 100 KR). Responses can contain fewer rows under an upstream shortfall; clients must not assume a fixed row count.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -319,7 +319,7 @@ Article summary, insights, and (for English articles) Korean translation, as Kor
 | Code | Where | Body / Meaning |
 |------|-------|----------------|
 | 403 | ALB direct access | `Forbidden` — request bypassed CloudFront (no `X-Origin-Verify`) |
-| 404 | `{symbol}` routes | `{"detail": "unknown symbol: <input>"}` — outside the US 100 + KR 100 universe |
+| 404 | `{symbol}` routes | `{"detail": "unknown symbol: <input>"}` — outside the US 101 + KR 100 universe |
 | 422 | Any validated param/body | FastAPI validation error (bad `market`, `period`, or article body) |
 | 429 | AI routes | `{"detail": "rate_limited", "retryAfter": 60}` + `Retry-After: 60` header |
 | 500 | AI routes | `{"detail": "ai_failed"}` — Bedrock call failed (non-availability). Carried in the SSE `final` as `{"error": "ai_failed", "status": 500}` |
@@ -383,7 +383,7 @@ Notes:
 
 ## 심볼
 
-`{symbol}` 경로 파라미터를 받는 라우트는 **미국 100 + 한국 100** 고정 유니버스만 허용한다 (대소문자 무관, 대문자로 정규화):
+`{symbol}` 경로 파라미터를 받는 라우트는 **미국 101 + 한국 100** 고정 유니버스만 허용한다 (대소문자 무관, 대문자로 정규화):
 
 - 미국: 일반 티커 — `AAPL`, `MSFT`, `BRK-B`, …
 - 한국: 6자리 코드 + 거래소 접미사 — `005930.KS`(KOSPI), `247540.KQ`(KOSDAQ)
@@ -449,7 +449,7 @@ GET /api/market/overview
 GET /api/market/quotes?market=us
 ```
 
-한 시장의 100종목 시세 테이블.
+한 시장의 시세 테이블(미국 101종목, 한국 100종목).
 
 | 파라미터 | 타입 | 필수 | 설명 |
 |----------|------|------|------|
@@ -658,7 +658,7 @@ POST /api/ai/articles
 | 코드 | 위치 | 본문 / 의미 |
 |------|------|-------------|
 | 403 | ALB 직접 접근 | `Forbidden` — CloudFront를 우회한 요청 (`X-Origin-Verify` 없음) |
-| 404 | `{symbol}` 라우트 | `{"detail": "unknown symbol: <입력값>"}` — 미국 100 + 한국 100 유니버스 밖 |
+| 404 | `{symbol}` 라우트 | `{"detail": "unknown symbol: <입력값>"}` — 미국 101 + 한국 100 유니버스 밖 |
 | 422 | 검증되는 파라미터/본문 | FastAPI 검증 오류 (잘못된 `market`, `period`, 기사 본문) |
 | 429 | AI 라우트 | `{"detail": "rate_limited", "retryAfter": 60}` + `Retry-After: 60` 헤더 |
 | 500 | AI 라우트 | `{"detail": "ai_failed"}` — Bedrock 호출 실패 (가용성 외 원인). SSE `final`의 `{"error": "ai_failed", "status": 500}`으로 전달 |

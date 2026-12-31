@@ -16,7 +16,7 @@ Stock monitoring SPA laid out as a terminal workspace (ADR-001), served by the F
 ```bash
 cd frontend
 npm run dev            # dev 서버 (백엔드는 make run으로 :8000)
-npx vitest run         # 테스트 625개 (colocated *.test.tsx / *.test.ts)
+npx vitest run         # 테스트 632개 (colocated *.test.tsx / *.test.ts)
 npm run test:e2e       # production build + 35 Chromium scenarios; fixtures, no AWS/Yahoo calls
 npx oxlint             # 린트
 npx tsc -b             # 타입 체크 (build:deploy는 tsc를 생략한다)
@@ -36,7 +36,7 @@ npm run build:deploy   # vite build --outDir ../backend/static (emptyOutDir — 
 - **컴포넌트 파일은 컴포넌트만 export** (oxlint `react/only-export-components`) — 상수는 `lib/`로 (예: `lib/markets.ts`).
 - **사용자 상태는 localStorage 스토어로만** (`lib/localStore.ts` → `createLocalStore` + `useLocalStore`): 읽기 실패는 fallback, 쓰기 실패는 세션 메모리. 서버 상태가 아니므로 react-query에 넣지 않는다. 관심·알림은 공유 키 `['quotes', market]`(`useSymbolUniverse(enabled)`)만 읽는다 — 새 폴링을 만들지 말 것.
 - **탐색 메뉴 스타일은 `styles/menus.css`** — `main.tsx`가 `global.css` 다음에 불러온다. `@import`로 옮기면 `.stat-grid` 같은 같은 특정성의 공용 규칙에 진다. / Loaded after `global.css`; moved into its `@import`s, it loses to shared rules.
-- **비교 색(`--series-1..4`)은 종목 구분 전용** — 상승·하락 색과 섞지 않고 이름표를 항상 붙인다. / Series colours identify stocks only.
+- **비교 색(`--series-1..5`)은 종목 구분 전용** — 상승·하락 색과 섞지 않고 이름표를 항상 붙인다. 개수는 `MAX_COMPARE`와 같다. / Series colours identify stocks only; their number equals `MAX_COMPARE`.
 - **값의 상태를 구분한다**: 아직 받지 못한 값은 "…", 없는 값은 "—", 조회 실패는 문구와 재시도. / Pending, missing and failed look different.
 - **`attributionLogo`는 보조 패널(RSI/MACD)에서도 끄지 않는다** — 라이선스 가드 테스트가 소스를 검사한다.
 - **PWA 서비스 워커는 앱 셸만 담당한다 (ADR-002)** — `vite.config.ts`의 `VitePWA`가 빌드 산출물을 프리캐시하고 SPA 경로를 `index.html`로 돌린다(`/api/` 제외). **`/api/*`에 워커 라우트를 추가하지 말 것** — 백엔드 신선도 규칙과 비용 방어 바깥의 두 번째 캐시가 된다. 업데이트는 `prompt` 방식(`UpdateToast`) — `autoUpdate`로 바꾸지 않는다(AI 스트리밍 중 자동 리로드 금지).

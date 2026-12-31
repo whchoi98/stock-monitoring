@@ -47,7 +47,7 @@ cd ..
 ### 3. Verify
 
 ```bash
-# Full test suite: backend pytest + frontend vitest (1174 tests: backend 549 + frontend 625)
+# Full test suite: backend pytest + frontend vitest (1184 tests: backend 552 + frontend 632)
 make test
 ```
 
@@ -55,11 +55,11 @@ Individually:
 
 ```bash
 cd backend && .venv/bin/pytest -q        # backend (549 tests)
-cd frontend && npx vitest run            # frontend (625 tests)
+cd frontend && npx vitest run            # frontend (632 tests)
 cd frontend && npm run lint              # oxlint
 ```
 
-Browser validation (35 more scenarios, 1209 tests in total):
+Browser validation (35 more scenarios, 1219 tests in total):
 
 ```bash
 cd frontend
@@ -104,7 +104,7 @@ bash scripts/smoke.sh \
   stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
-The smoke script asserts six things: (1) `/api/health` answers, (2) `/api/market/overview` returns a valid envelope, (3) `/api/market/quotes?market=us` and `market=kr` each return **100 unique, valid quotes** (the 2026-08-04 blank-table incident answered 200 with `[]`), (4) the SPA fallback serves deep links (`/stocks/005930.KS` → 200), (5) **direct ALB access is blocked** (403 or timeout — both are a pass), and (6) the static assets come from S3 rather than the fallback container (ADR-007). For a reviewed deployment, run `cdk synth --quiet`, inspect the template and staged image inputs, then deploy that exact assembly with `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`. The [2026-09-13 deployment record](deployments/2026-09-13-universe-100.md) records this verified procedure, task revision 14 and live checks. Before deploying, retain the prior task/image identifiers; the record is not a tested general rollback runbook.
+The smoke script asserts six things: (1) `/api/health` answers, (2) `/api/market/overview` returns a valid envelope, (3) `/api/market/quotes?market=us` and `market=kr` return **every configured company once (101 and 100)** with valid quotes (the 2026-08-04 blank-table incident answered 200 with `[]`), (4) the SPA fallback serves deep links (`/stocks/005930.KS` → 200), (5) **direct ALB access is blocked** (403 or timeout — both are a pass), and (6) the static assets come from S3 rather than the fallback container (ADR-007). For a reviewed deployment, run `cdk synth --quiet`, inspect the template and staged image inputs, then deploy that exact assembly with `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`. The [2026-09-13 deployment record](deployments/2026-09-13-universe-100.md) records this verified procedure, task revision 14 and live checks. Before deploying, retain the prior task/image identifiers; the record is not a tested general rollback runbook.
 
 ## Project Overview
 
@@ -126,7 +126,7 @@ The smoke script asserts six things: (1) `/api/health` answers, (2) `/api/market
 ## Key Concepts
 
 - **Envelope**: GET data responses use `{"asOf": <ISO8601>, "marketOpen": <bool>, "data": ...}`. AI results carry that envelope in SSE `final`; `/api/health` has its own liveness shape.
-- **Symbol universe**: only US 100 + KR 100 symbols are accepted (`AAPL`, `005930.KS`, `247540.KQ`); anything else is 404. This keeps cache key/lock maps finite.
+- **Symbol universe**: only US 101 + KR 100 symbols are accepted (`AAPL`, `005930.KS`, `247540.KQ`); anything else is 404. This keeps cache key/lock maps finite.
 - **Tiered cache**: L1 (in-process) → L2 (DynamoDB, TTL) → fetch, with a per-key single-flight lock.
 - **Price overlay**: detail responses merge slow fundamentals (12 h cache) with the live quote (45 s scheduler refresh) at request time.
 - **Scheduler = freshness**: the pre-warmed keys carry a 24 h TTL; actual freshness comes from the background loops (45 s/600 s market, 120 s/600 s news).
@@ -198,7 +198,7 @@ cd ..
 ### 3. 검증
 
 ```bash
-# 전체 테스트: 백엔드 pytest + 프론트엔드 vitest (1174개: 백엔드 549 + 프런트엔드 625)
+# 전체 테스트: 백엔드 pytest + 프론트엔드 vitest (1184개: 백엔드 552 + 프런트엔드 632)
 make test
 ```
 
@@ -206,11 +206,11 @@ make test
 
 ```bash
 cd backend && .venv/bin/pytest -q        # 백엔드 (549개)
-cd frontend && npx vitest run            # 프론트엔드 (625개)
+cd frontend && npx vitest run            # 프론트엔드 (632개)
 cd frontend && npm run lint              # oxlint
 ```
 
-브라우저 검증(35개 추가 시나리오, 총 1209개 테스트):
+브라우저 검증(35개 추가 시나리오, 총 1219개 테스트):
 
 ```bash
 cd frontend
@@ -255,7 +255,7 @@ bash scripts/smoke.sh \
   stock-monitoring-alb-1937169801.ap-northeast-2.elb.amazonaws.com
 ```
 
-스모크 스크립트는 6가지를 검증한다: (1) `/api/health` 응답, (2) `/api/market/overview`의 유효한 envelope, (3) `/api/market/quotes?market=us`와 `market=kr`의 **고유·정상 시세 100개씩**(2026-08-04 빈 테이블 장애는 200 + `[]`로 응답했다), (4) SPA fallback의 딥링크 서빙(`/stocks/005930.KS` → 200), (5) **ALB 직접 접근 차단**(403 또는 타임아웃 — 둘 다 통과), (6) 정적 파일이 대체 오리진인 컨테이너가 아니라 S3에서 오는지(ADR-007). 검토한 이미지로 배포하려면 `cdk synth --quiet` 후 템플릿·스테이징 입력을 확인하고 `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`로 그 assembly를 배포한다. [2026-09-13 배포 기록](deployments/2026-09-13-universe-100.md)에 검증 절차·태스크 리비전 14·운영 점검을 남겼다. 배포 전 이전 태스크·이미지 식별 정보를 보관한다. 이 기록은 일반적인 롤백 절차의 검증을 의미하지 않는다.
+스모크 스크립트는 6가지를 검증한다: (1) `/api/health` 응답, (2) `/api/market/overview`의 유효한 envelope, (3) `/api/market/quotes?market=us`와 `market=kr`의 **고유·정상 시세가 목록 수(101개, 100개)와 같은지**(2026-08-04 빈 테이블 장애는 200 + `[]`로 응답했다), (4) SPA fallback의 딥링크 서빙(`/stocks/005930.KS` → 200), (5) **ALB 직접 접근 차단**(403 또는 타임아웃 — 둘 다 통과), (6) 정적 파일이 대체 오리진인 컨테이너가 아니라 S3에서 오는지(ADR-007). 검토한 이미지로 배포하려면 `cdk synth --quiet` 후 템플릿·스테이징 입력을 확인하고 `cdk deploy StockMonitoringStack --app cdk.out --require-approval never`로 그 assembly를 배포한다. [2026-09-13 배포 기록](deployments/2026-09-13-universe-100.md)에 검증 절차·태스크 리비전 14·운영 점검을 남겼다. 배포 전 이전 태스크·이미지 식별 정보를 보관한다. 이 기록은 일반적인 롤백 절차의 검증을 의미하지 않는다.
 
 ## 프로젝트 개요
 
@@ -277,7 +277,7 @@ bash scripts/smoke.sh \
 ## 핵심 개념
 
 - **Envelope**: GET 데이터 응답은 `{"asOf": <ISO8601>, "marketOpen": <bool>, "data": ...}`를 사용한다. AI 결과는 SSE `final`에 담고 `/api/health`는 별도 생존 상태 형식이다.
-- **심볼 유니버스**: 미국 100 + 한국 100 심볼만 허용한다 (`AAPL`, `005930.KS`, `247540.KQ`); 그 외는 404. 캐시 키/락 맵을 유한하게 유지한다.
+- **심볼 유니버스**: 미국 101 + 한국 100 심볼만 허용한다 (`AAPL`, `005930.KS`, `247540.KQ`); 그 외는 404. 캐시 키/락 맵을 유한하게 유지한다.
 - **계층 캐시**: L1(프로세스 내) → L2(DynamoDB, TTL) → fetch, 키별 single-flight 락.
 - **가격 오버레이**: 상세 응답은 느린 펀더멘털(12시간 캐시)에 실시간 시세(스케줄러 45초 갱신)를 요청 시점에 병합한다.
 - **스케줄러 = 신선도**: 선제 갱신 키의 TTL은 24시간이고, 실제 신선도는 백그라운드 루프(시세 45초/600초, 뉴스 120초/600초)가 만든다.

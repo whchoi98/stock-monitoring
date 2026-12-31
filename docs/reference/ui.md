@@ -32,7 +32,7 @@ The visual layer is a **terminal design language** (ADR-001, 2026-09-06), refere
 - **Theme switches only via `<html data-theme>`**, with `color-scheme` per theme so native controls follow; dark is the default.
 - **Density over decoration**: 14px body, 8px panel radius, 12px workspace gap, 1px borders, `tabular-nums` everywhere; panel heads never shrink (`flex-shrink: 0`) so wrapped actions cannot spill over the first row of a height-capped panel.
 - **One type scale and one grid**: seven `--fs-*` tokens (11, 12, 14, 16, 20, 24, 36px) and spacing in 4px steps, with 1px and 2px allowed inside small controls. `src/styles/scale.test.ts` reads the stylesheets and fails on any other value. Phone inputs stay at 16px so iOS does not zoom.
-- **Comparison colours are separate from direction colours**: `--series-1` to `--series-4` (amber, violet, teal, magenta) identify the stocks in the comparison chart. Each theme has its own steps, checked for colour-vision separation on every pair; red and blue stay reserved for up and down. A line is always labelled with its name as well.
+- **Comparison colours are separate from direction colours**: `--series-1` to `--series-5` (amber, violet, teal, magenta, olive) identify the stocks in the comparison chart. Each theme has its own steps, checked for colour-vision separation on every pair; red and blue stay reserved for up and down. A line is always labelled with its name as well.
 - **Say things once**: the status bar holds the as-of time, a news row holds one time, and a page-wide connection failure gets one notice above the page (`.connection-notice`) while the panels keep their frames.
 - **Phones**: the quote header aligns the price with the name, its five cells fill as three then two, and the ⌘K keycap is hidden on touch devices.
 - **Indices live in the market strip**, not in cards: they are visible on every screen, and the dashboard's first row is freed for pulse, sectors and news.
@@ -86,7 +86,7 @@ The visual layer is a **terminal design language** (ADR-001, 2026-09-06), refere
 - **테마는 `<html data-theme>`로만 전환**, 테마별 `color-scheme` 설정으로 네이티브 컨트롤도 따라온다. 기본은 다크.
 - **장식보다 밀도**: 본문 14px, 패널 라운드 8px, 워크스페이스 간격 12px, 1px 테두리, 전역 `tabular-nums`. 패널 머리는 줄어들지 않는다(`flex-shrink: 0`) — 높이 제한 패널에서 줄바꿈된 액션이 첫 행 위로 흘러넘치지 않게.
 - **글자 크기와 간격은 한 기준**: `--fs-*` 토큰 7개(11, 12, 14, 16, 20, 24, 36px)와 4px 단위 간격만 쓰고 작은 컨트롤 안에서만 1px과 2px를 허용한다. `src/styles/scale.test.ts`가 CSS를 읽어 다른 값이 있으면 실패한다. 휴대폰 입력창은 iOS 확대를 막기 위해 16px을 유지한다.
-- **비교 색은 등락 색과 따로 둔다**: `--series-1`부터 `--series-4`(앰버, 보라, 청록, 자홍)는 비교 차트에서 종목을 구분한다. 테마마다 값을 따로 정하고 모든 조합에서 색각 이상자도 구분되는지 검사했다. 빨강과 파랑은 상승과 하락에만 쓰며 선에는 항상 이름을 함께 적는다.
+- **비교 색은 등락 색과 따로 둔다**: `--series-1`부터 `--series-5`(앰버, 보라, 청록, 자홍, 올리브)는 비교 차트에서 종목을 구분한다. 테마마다 값을 따로 정하고 모든 조합에서 색각 이상자도 구분되는지 검사했다. 빨강과 파랑은 상승과 하락에만 쓰며 선에는 항상 이름을 함께 적는다.
 - **같은 정보는 한 번만**: 기준 시각은 상태 바에, 기사 시각은 한 줄에 하나만 둔다. 화면 전체의 연결 실패는 본문 위 안내(`.connection-notice`) 하나로 알리고 패널은 틀을 유지한다.
 - **휴대폰**: 종목 헤더의 가격은 종목명과 같은 왼쪽 선에 두고 다섯 칸은 3칸과 2칸으로 채운다. 터치 기기에서는 ⌘K 표시를 숨긴다.
 - **지수는 마켓 스트립에** 산다(카드 아님): 모든 화면에서 보이고, 시장 화면 첫 행이 펄스·섹터·뉴스에 쓰인다.

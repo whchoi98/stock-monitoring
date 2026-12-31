@@ -18,7 +18,7 @@ Production runtime topology: CloudFront (redirect-to-https) fronts an internet-f
 | ALB + listener | `infra/stacks/stock_monitoring_stack.py` (§7–8) | Dedicated SG with a single CloudFront prefix-list rule (`pl-22a6434b`); listener default 403, forwards only on `X-Origin-Verify` match |
 | CloudFront | `infra/stacks/stock_monitoring_stack.py` (§9) | HTTP_ONLY origin, `CACHING_DISABLED` default behavior, `/assets/*` long-cache (immutable vite hashes) from an origin group (S3, then the ALB), custom origin header injection; PWA files (`sw.js`, `manifest.webmanifest`, `workbox-*.js`, `icons/*`) sit under the default no-cache behaviour, so a deploy becomes a new worker at once; ALB origin `read_timeout` 60 s (raised from the 30 s default: a cold article-AI generation ~45 s returned 504 — kept after SSE streaming as belt-and-braces) |
 | Alarms | `infra/stacks/stock_monitoring_stack.py` (§10) | `stock-monitoring-alb-5xx` (ELB-generated 5xx spike) and `stock-monitoring-task-count` (`LiveTaskCount` < 1, missing = breaching) |
-| Smoke test | `scripts/smoke.sh` | Post-deploy: health/overview/100 valid unique quotes per market/SPA fallback via CloudFront + assert direct ALB access is blocked (403 or timeout both pass) + the assets named by index.html come from S3 |
+| Smoke test | `scripts/smoke.sh` | Post-deploy: health/overview/a valid unique quote for every company (101 US, 100 KR)/SPA fallback via CloudFront + assert direct ALB access is blocked (403 or timeout both pass) + the assets named by index.html come from S3 |
 
 ### 3. Key Decisions
 - **Shared VPC, reference-only**: `cc-on-bedrock-vpc` (`vpc-0dfa5610180dfa628`) is looked up, never created; every resource name carries the `stock-monitoring` prefix to avoid collisions.
@@ -56,7 +56,7 @@ Production runtime topology: CloudFront (redirect-to-https) fronts an internet-f
 | ALB + 리스너 | `infra/stacks/stock_monitoring_stack.py` (§7–8) | CloudFront prefix-list 단일 규칙(`pl-22a6434b`)의 전용 SG. 리스너 기본 403, `X-Origin-Verify` 일치 시에만 forward |
 | CloudFront | `infra/stacks/stock_monitoring_stack.py` (§9) | 오리진 HTTP_ONLY, 기본 동작 `CACHING_DISABLED`, `/assets/*` 장기 캐시(vite 불변 해시, 오리진 그룹은 S3 다음 ALB), 커스텀 오리진 헤더 주입. PWA 파일(`sw.js`, `manifest.webmanifest`, `workbox-*.js`, `icons/*`)은 기본 무캐시 동작 아래라 배포가 곧 새 워커가 된다. ALB 오리진 `read_timeout` 60초(기본 30초에서 상향 — 콜드 기사 AI 생성 ~45초가 504를 냈음. SSE 스트리밍 도입 후에도 안전벨트로 유지) |
 | 알람 | `infra/stacks/stock_monitoring_stack.py` (§10) | `stock-monitoring-alb-5xx` (ELB 생성 5xx 급증), `stock-monitoring-task-count` (`LiveTaskCount` < 1, 결측 = breaching) |
-| 스모크 테스트 | `scripts/smoke.sh` | 배포 후: CloudFront 경유 health/overview/시장별 100개 고유·정상 시세/SPA fallback + ALB 직접 접근 차단 확인 (403·타임아웃 모두 통과) + index.html이 가리키는 자산이 S3에서 오는지 확인 |
+| 스모크 테스트 | `scripts/smoke.sh` | 배포 후: CloudFront 경유 health/overview/전 종목의 고유·정상 시세(미국 101개, 한국 100개)/SPA fallback + ALB 직접 접근 차단 확인 (403·타임아웃 모두 통과) + index.html이 가리키는 자산이 S3에서 오는지 확인 |
 
 ### 3. 주요 결정
 - **공유 VPC, 참조만**: `cc-on-bedrock-vpc`(`vpc-0dfa5610180dfa628`)를 lookup으로만 쓰고 절대 생성하지 않는다. 모든 리소스 이름에 `stock-monitoring` 프리픽스 (충돌·오인 방지).
