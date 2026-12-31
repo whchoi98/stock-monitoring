@@ -10,7 +10,7 @@ stock-monitoring의 계층별 구현 레퍼런스 문서. 모든 문서는 영�
 |---|---|---|
 | Infrastructure | [infrastructure.md](infrastructure.md) | CloudFront → ALB → Fargate(ARM64) 런타임 토폴로지, S3 정적 파일(ADR-007), Dockerfile, CloudWatch 알람, 스모크 테스트 |
 | Data | [data.md](data.md) | L1(메모리) + L2(DynamoDB) 계층 캐시, single-flight 락, TTL 표, 가격 오버레이, 스케줄러 선제 갱신 |
-| Stock universe | [stock-universe.md](stock-universe.md) | 미국 101·한국 100기업, 선정 기준, 거래소·기업명 출처, 기존 심볼 별칭 |
+| Stock universe | [stock-universe.md](stock-universe.md) | 미국 200·한국 200기업, 선정 기준, 거래소·기업명 출처, 기존 심볼 별칭 |
 | API | [api.md](api.md) | FastAPI 라우트 전체, envelope 규약, AI 라우트의 SSE 구조(phase/delta/final·하트비트·선점자/팔로워), 심볼 유니버스 검증, 고정 오류 문구, SPA 서빙 |
 | IaC | [iac.md](iac.md) | CDK v2 단일 스택, VPC lookup pin, 오리진 시크릿, origin request policy, 최소 권한 IAM |
 | Frontend | [frontend.md](frontend.md) | React 19·Router 7.18.8 SPA, 탐색 메뉴 5개(종목 찾기·비교·글로벌·캘린더·포트폴리오), URL 시장 선택, 시세 필터·CSV·밀도, 취소 가능한 GET·양 시장 폴링·전 화면 알림, 한글·IME 검색, 기사 입력·AI SSE, 브라우저 상태, PWA, strict 타입·Playwright 검증 |

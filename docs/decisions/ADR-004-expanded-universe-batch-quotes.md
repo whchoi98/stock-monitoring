@@ -1,7 +1,7 @@
 # ADR-004: 100 companies per market with batch quotes / 시장별 100기업과 배치 시세
 
 - Date / 날짜: 2026-09-13
-- Status / 상태: Accepted / 적용
+- Status / 상태: Accepted / 적용. The company count and the batch retry are updated by / 기업 수와 배치 재요청은 [ADR-008](ADR-008-200-companies-per-market.md)이 갱신
 
 ## Context / 배경
 

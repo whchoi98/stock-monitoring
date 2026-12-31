@@ -47,7 +47,7 @@ cd ..
 ### 3. Verify
 
 ```bash
-# Full test suite: backend pytest + frontend vitest (1184 tests: backend 552 + frontend 632)
+# Full test suite: backend pytest + frontend vitest (1298 tests: backend 568 + frontend 730)
 make test
 ```
 
@@ -55,11 +55,11 @@ Individually:
 
 ```bash
 cd backend && .venv/bin/pytest -q        # backend (549 tests)
-cd frontend && npx vitest run            # frontend (632 tests)
+cd frontend && npx vitest run            # frontend (730 tests)
 cd frontend && npm run lint              # oxlint
 ```
 
-Browser validation (35 more scenarios, 1219 tests in total):
+Browser validation (36 more scenarios, 1334 tests in total):
 
 ```bash
 cd frontend
@@ -126,7 +126,7 @@ The smoke script asserts six things: (1) `/api/health` answers, (2) `/api/market
 ## Key Concepts
 
 - **Envelope**: GET data responses use `{"asOf": <ISO8601>, "marketOpen": <bool>, "data": ...}`. AI results carry that envelope in SSE `final`; `/api/health` has its own liveness shape.
-- **Symbol universe**: only US 101 + KR 100 symbols are accepted (`AAPL`, `005930.KS`, `247540.KQ`); anything else is 404. This keeps cache key/lock maps finite.
+- **Symbol universe**: only US 200 + KR 200 symbols are accepted (`AAPL`, `005930.KS`, `247540.KQ`); anything else is 404. This keeps cache key/lock maps finite.
 - **Tiered cache**: L1 (in-process) → L2 (DynamoDB, TTL) → fetch, with a per-key single-flight lock.
 - **Price overlay**: detail responses merge slow fundamentals (12 h cache) with the live quote (45 s scheduler refresh) at request time.
 - **Scheduler = freshness**: the pre-warmed keys carry a 24 h TTL; actual freshness comes from the background loops (45 s/600 s market, 120 s/600 s news).
@@ -198,7 +198,7 @@ cd ..
 ### 3. 검증
 
 ```bash
-# 전체 테스트: 백엔드 pytest + 프론트엔드 vitest (1184개: 백엔드 552 + 프런트엔드 632)
+# 전체 테스트: 백엔드 pytest + 프론트엔드 vitest (1298개: 백엔드 568 + 프런트엔드 730)
 make test
 ```
 
@@ -206,11 +206,11 @@ make test
 
 ```bash
 cd backend && .venv/bin/pytest -q        # 백엔드 (549개)
-cd frontend && npx vitest run            # 프론트엔드 (632개)
+cd frontend && npx vitest run            # 프론트엔드 (730개)
 cd frontend && npm run lint              # oxlint
 ```
 
-브라우저 검증(35개 추가 시나리오, 총 1219개 테스트):
+브라우저 검증(36개 추가 시나리오, 총 1334개 테스트):
 
 ```bash
 cd frontend
@@ -277,7 +277,7 @@ bash scripts/smoke.sh \
 ## 핵심 개념
 
 - **Envelope**: GET 데이터 응답은 `{"asOf": <ISO8601>, "marketOpen": <bool>, "data": ...}`를 사용한다. AI 결과는 SSE `final`에 담고 `/api/health`는 별도 생존 상태 형식이다.
-- **심볼 유니버스**: 미국 101 + 한국 100 심볼만 허용한다 (`AAPL`, `005930.KS`, `247540.KQ`); 그 외는 404. 캐시 키/락 맵을 유한하게 유지한다.
+- **심볼 유니버스**: 미국 200 + 한국 200 심볼만 허용한다 (`AAPL`, `005930.KS`, `247540.KQ`); 그 외는 404. 캐시 키/락 맵을 유한하게 유지한다.
 - **계층 캐시**: L1(프로세스 내) → L2(DynamoDB, TTL) → fetch, 키별 single-flight 락.
 - **가격 오버레이**: 상세 응답은 느린 펀더멘털(12시간 캐시)에 실시간 시세(스케줄러 45초 갱신)를 요청 시점에 병합한다.
 - **스케줄러 = 신선도**: 선제 갱신 키의 TTL은 24시간이고, 실제 신선도는 백그라운드 루프(시세 45초/600초, 뉴스 120초/600초)가 만든다.

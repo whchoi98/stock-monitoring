@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add five menus on real data (ADR-006): **종목 찾기** (ten presets, sorting, sector and Korean-name filters), **비교** (up to five stocks across both markets, rebased to 0%, with a metrics table), **글로벌** (58 indices, currencies, yields, commodities, coins and ETFs), **캘린더** (earnings dates and US/KR economic releases in Korean time) and **포트폴리오** (gains, weights and price alerts, stored only in the browser)
 - Add `GET /api/market/metrics`, `/api/market/global` and `/api/market/calendar`, fetched only while a screen asks for them
 - Add a compare link to the stock header
-- Add Anthropic (`ANT`, listed on Nasdaq on 2026-11-19), making 101 US companies, and a ready-made comparison of generative AI companies. Amazon joins the large US technology set
+- Expand the universe to **200 US + 200 Korean companies** (ADR-008), including Anthropic (`ANT`, listed on Nasdaq on 2026-11-19). The additions are the largest remaining companies by market cap; depositary receipts and companies that do not report in dollars are left out of the US list
+- Add 92 comparison themes in nine groups, from generative AI and memory to Korean business groups. The chosen group stays in the address
 
 ### Fixed
 - Stop blank screens during deployments (ADR-007). While tasks are replaced, the old one answered 404 for the new version's scripts. Static assets now come from S3, are uploaded before the replacement and are never deleted; the smoke test checks that they do
@@ -36,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Show sector and indicator names in Korean; filters, CSV and AI input keep the original values
 - Set Korean wording in Pretendard throughout, and reduce 18 font sizes to seven tokens and spacing to a 4px grid, both checked by a test
+- Ask Yahoo's quote batch once more when it fails outright; at 200 companies the serial fallback can no longer reach the 60% floor alone
+- Raise the market map from 360 to 560px so that 200 tiles stay readable
 - State the as-of time once in the status bar and the time once per news item; a panel shows its own time only when its data has outlived the server's refresh cycle
 
 ## [0.2.0] - 2026-12-27
@@ -151,7 +154,8 @@ First production release.
 - 실제 데이터로 동작하는 메뉴 다섯 개 추가(ADR-006): **종목 찾기**(조건 10개, 정렬, 업종과 한글 이름 필터), **비교**(두 시장의 종목 다섯 개까지 0% 기준 수익률과 지표 표), **글로벌**(지수, 환율, 금리, 원자재, 가상자산, ETF 58개), **캘린더**(실적 예정일과 미국·한국 경제지표, 한국 시각), **포트폴리오**(손익, 비중, 가격 알림, 브라우저에만 저장)
 - 화면이 요청할 때만 조회하는 `GET /api/market/metrics`, `/api/market/global`, `/api/market/calendar` 추가
 - 종목 헤더에 비교 화면으로 가는 링크 추가
-- 앤트로픽(`ANT`, 2026-11-19 나스닥 상장)을 추가해 미국 종목이 101개가 됐고, 비교 화면에 생성형 AI 묶음을 추가했다. 미국 대형 기술주 묶음에는 아마존을 포함했다
+- 종목을 **미국 200 + 한국 200기업**으로 확대했다(ADR-008). 앤트로픽(`ANT`, 2026-11-19 나스닥 상장)도 포함한다. 추가한 종목은 목록에 없던 기업 중 시가총액이 큰 순서이며 미국은 예탁증서와 달러로 보고하지 않는 회사를 제외했다
+- 비교 테마 92개를 묶음 9개로 추가했다. 생성형 AI와 메모리부터 한국 그룹까지 있고 고른 묶음은 주소에 남는다
 
 ### Fixed
 - 배포 중 화면이 비던 문제 해결(ADR-007). 태스크가 교체되는 동안 이전 태스크가 새 버전의 스크립트에 404로 답했다. 정적 파일을 S3에서 제공하고 교체 전에 올리며 지우지 않는다. 스모크 테스트가 S3에서 오는지 확인한다
@@ -168,6 +172,8 @@ First production release.
 ### Changed
 - 섹터와 지표 이름을 한국어로 표시한다. 필터, CSV, AI 입력은 원래 값을 유지한다
 - 한국어 문구의 글꼴을 Pretendard로 통일했다. 글자 크기 18종을 토큰 7개로, 간격을 4px 단위로 정리하고 테스트로 검사한다
+- Yahoo 시세 배치가 통째로 실패하면 한 번 더 요청한다. 200종목에서는 순차 폴백만으로 60% 하한을 채울 수 없다
+- 시장 지도의 높이를 360px에서 560px로 올려 200칸에서도 읽을 수 있게 했다
 - 기준 시각은 상태 바에, 기사 시각은 기사마다 한 번만 표시한다. 패널은 데이터가 서버 갱신 주기를 넘겼을 때만 자기 시각을 보인다
 
 ## [0.2.0] - 2026-12-27

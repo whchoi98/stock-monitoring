@@ -11,7 +11,7 @@
 
 ## Overview
 
-Since 2026-09-13 the universe is 100 companies per market, and 101 in the US since `ANT` was added on 2026-12-31. Normal quotes use one HTTP batch; serial history is a bounded missing-only fallback. Inspect `quote_batch_failed`/`quote_batch_partial` and coverage logs before considering a cache purge. The historical 50-symbol incident below remains unchanged. [ADR-004](../decisions/ADR-004-expanded-universe-batch-quotes.md).
+The universe has grown from 100 companies per market (2026-09-13) to 200 (2026-12-31, ADR-008). Normal quotes use one HTTP batch, asked once more when it fails outright; serial history is a bounded missing-only fallback. Inspect `quote_batch_failed`/`quote_batch_partial` and coverage logs before considering a cache purge. The historical 50-symbol incident below remains unchanged. [ADR-004](../decisions/ADR-004-expanded-universe-batch-quotes.md).
 
 Recover from a stock table that renders blank while the rest of the dashboard looks healthy. The cause
 is a *fresh empty* cache entry: an empty quote list was stored as a success, and because it is fresh
@@ -148,7 +148,7 @@ behaviour — wait for upstream and let the scheduler repopulate the cache.
 
 ## 개요
 
-2026-09-13부터 시장별 100기업이고, 2026-12-31에 `ANT`를 추가해 미국은 101기업이다. 정상 시세는 단일 HTTP 배치, 순차 history는 제한된 누락분 폴백이다. 캐시 삭제 전에 `quote_batch_failed`/`quote_batch_partial`과 커버리지 로그를 확인한다. 아래 50심볼 장애 기록은 당시 상황을 유지한다. [ADR-004](../decisions/ADR-004-expanded-universe-batch-quotes.md).
+종목은 시장별 100기업(2026-09-13)에서 200기업(2026-12-31, ADR-008)으로 늘었다. 정상 시세는 단일 HTTP 배치이고 통째로 실패하면 한 번 더 요청한다. 순차 history는 제한된 누락분 폴백이다. 캐시 삭제 전에 `quote_batch_failed`/`quote_batch_partial`과 커버리지 로그를 확인한다. 아래 50심볼 장애 기록은 당시 상황을 유지한다. [ADR-004](../decisions/ADR-004-expanded-universe-batch-quotes.md).
 
 대시보드의 나머지는 정상인데 종목 테이블만 빈 화면일 때 복구하는 절차. 원인은 *신선한 빈* 캐시
 항목이다: 빈 시세 리스트가 성공으로 저장됐고, 신선하기 때문에(TTL 24시간) stale-while-error 폴백도
