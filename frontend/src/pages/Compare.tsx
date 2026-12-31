@@ -7,7 +7,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ApiError } from '../api/client.ts'
 import { useCharts, useMetrics, useStocks } from '../api/queries.ts'
@@ -21,7 +21,9 @@ import { Spinner } from '../components/common/Spinner.tsx'
 import { SymbolSearch } from '../components/common/SymbolSearch.tsx'
 import { type ChartLine, CompareChart } from '../components/compare/CompareChart.tsx'
 import { CompareTable } from '../components/compare/CompareTable.tsx'
+import { ThemePicker } from '../components/compare/ThemePicker.tsx'
 import { assignSlots, lateStarters, MAX_COMPARE, normalize, parseSymbols, toSearch } from '../lib/compare.ts'
+import { themeGroupFor } from '../lib/compareThemes.ts'
 import { changeClass, formatPct } from '../lib/format.ts'
 import { useWatchlist } from '../lib/watchlistStore.ts'
 
@@ -32,13 +34,14 @@ const PERIODS: { value: ChartPeriod; label: string }[] = [
 ]
 const DEFAULT_PERIOD: ChartPeriod = '3m'
 
-const SETS: { label: string; hint: string; symbols: string[] }[] = [
-  { label: '미국 대형 기술주', hint: '애플, 마이크로소프트, 알파벳, 아마존, 엔비디아', symbols: ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA'] },
-  { label: '생성형 AI', hint: '앤트로픽, 아마존, 알파벳, 마이크로소프트, 메타', symbols: ['ANT', 'AMZN', 'GOOGL', 'MSFT', 'META'] },
-  { label: '미국과 한국 반도체', hint: '엔비디아, 브로드컴, 삼성전자, SK하이닉스', symbols: ['NVDA', 'AVGO', '005930.KS', '000660.KS'] },
-  { label: '자동차', hint: '테슬라, 현대차, 기아', symbols: ['TSLA', '005380.KS', '000270.KS'] },
-  { label: '은행', hint: 'JP모건, 뱅크오브아메리카, KB금융, 신한지주', symbols: ['JPM', 'BAC', '105560.KS', '055550.KS'] },
-]
+/** `setParams`는 쉼표를 %2C로 바꿔 주소를 읽기 어렵게 만들므로 직접 쓴다 / Written by hand: `setParams` would escape the commas */
+function searchOf(symbols: readonly string[], period: ChartPeriod, theme: string | null = null): string {
+  return [
+    ...(symbols.length > 0 ? [toSearch(symbols)] : []),
+    ...(theme !== null ? [`theme=${theme}`] : []),
+    ...(period !== DEFAULT_PERIOD ? [`period=${period}`] : []),
+  ].join('&')
+}
 
 export default function Compare() {
   const [params] = useSearchParams()
@@ -48,44 +51,41 @@ export default function Compare() {
   const period = PERIODS.find((item) => item.value === params.get('period'))?.value ?? DEFAULT_PERIOD
   const { symbols: watched } = useWatchlist()
 
-  const go = (nextSymbols: readonly string[], nextPeriod = period) => {
-    const search = nextSymbols.length === 0 ? [] : [toSearch(nextSymbols)]
-    if (nextPeriod !== DEFAULT_PERIOD) search.push(`period=${nextPeriod}`)
-    // `setParams`는 쉼표를 %2C로 바꿔 주소를 읽기 어렵게 만든다 / `setParams` would escape the commas and make the address unreadable
-    navigate({ search: search.join('&') })
-  }
+  const go = (nextSymbols: readonly string[], nextPeriod = period) => navigate({ search: searchOf(nextSymbols, nextPeriod) })
 
   return (
     <>
       <PageHeading eyebrow="STOCK COMPARISON" title="종목 비교" description={`최대 ${MAX_COMPARE}종목의 수익률과 지표를 나란히 봅니다`}>
         {symbols.length > 0 && (
           <div className="workspace-controls">
+            <Link className="btn" to={{ search: searchOf([], period) }}>테마 목록</Link>
             <Segmented label="기간 선택" options={PERIODS} value={period} onChange={(next) => go(symbols, next)} />
           </div>
         )}
       </PageHeading>
       {symbols.length === 0 ? (
-        <Panel eyebrow="START" title="비교할 종목 고르기">
-          <SymbolSearch label="비교할 종목 추가" placeholder="심볼 · 종목명 · 초성으로 추가" onChoose={(quote) => go([quote.symbol])} />
-          <ul className="set-list">
+        <div className="menu-stack">
+          <Panel eyebrow="START" title="비교할 종목 고르기">
+            <SymbolSearch label="비교할 종목 추가" placeholder="심볼 · 종목명 · 초성으로 추가" onChoose={(quote) => go([quote.symbol])} />
             {watched.length > 1 && (
-              <li>
-                <button type="button" className="set" onClick={() => go(watched.slice(0, MAX_COMPARE))}>
-                  <strong>관심 종목으로 비교</strong>
-                  <span>{watched.length > MAX_COMPARE ? `저장한 순서대로 앞의 ${MAX_COMPARE}종목` : `저장한 ${watched.length}종목`}</span>
-                </button>
-              </li>
+              <ul className="set-list">
+                <li>
+                  <button type="button" className="set" onClick={() => go(watched.slice(0, MAX_COMPARE))}>
+                    <strong>관심 종목으로 비교</strong>
+                    <span>{watched.length > MAX_COMPARE ? `저장한 순서대로 앞의 ${MAX_COMPARE}종목` : `저장한 ${watched.length}종목`}</span>
+                  </button>
+                </li>
+              </ul>
             )}
-            {SETS.map((set) => (
-              <li key={set.label}>
-                <button type="button" className="set" onClick={() => go(set.symbols)}>
-                  <strong>{set.label}</strong>
-                  <span>{set.hint}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+          </Panel>
+          <Panel eyebrow="THEMES" title="테마로 비교" flush>
+            <ThemePicker
+              group={themeGroupFor(params.get('theme'))}
+              onGroup={(group) => navigate({ search: searchOf([], period, group?.key) })}
+              onPick={(theme) => go(theme)}
+            />
+          </Panel>
+        </div>
       ) : (
         <Comparison symbols={symbols} symbolKey={key} period={period} onChange={(next) => go(next)} />
       )}

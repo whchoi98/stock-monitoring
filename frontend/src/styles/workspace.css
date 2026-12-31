@@ -499,7 +499,8 @@
 .article-back:hover { color: var(--accent); }
 
 /* ── 시장 지도 / Market map ── */
-.map { position: relative; height: 360px; overflow: hidden; }
+/* 높이는 200종목 기준이다 — 첫 배치(`MarketMap`의 INITIAL_SIZE)와 같아야 한다 / Sized for 200 stocks; must equal the first layout (INITIAL_SIZE in `MarketMap`) */
+.map { position: relative; height: 560px; overflow: hidden; }
 .map-sector {
   position: absolute;
   height: 18px;

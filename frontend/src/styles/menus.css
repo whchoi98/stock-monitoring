@@ -177,10 +177,17 @@
   font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
+  word-break: keep-all; /* 종목명을 단어 중간에서 끊지 않는다 / Never break inside a stock's name */
 }
 
 .set:hover { border-color: var(--accent); }
 .set strong { color: var(--text-strong); font-size: var(--fs-md); }
+.set-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.set-market { flex: none; font-size: var(--fs-xs); }
+
+.theme-group { padding: 12px; border-top: 1px solid var(--border); }
+.theme-group h3 { margin: 0; color: var(--text); font-size: var(--fs-md); font-weight: 700; }
+.theme-group .set-list { margin-top: 12px; }
 
 .cmp-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
 .cmp-bar .search-picker { flex: 0 1 240px; }

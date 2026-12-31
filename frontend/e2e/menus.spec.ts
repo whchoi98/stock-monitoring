@@ -80,6 +80,30 @@ test('the screener hands selected stocks from both markets to the comparison', a
   await expect(page.locator('.cmp-line')).toHaveCount(2)
 })
 
+test('themes narrow by group, stay in the address and fit every width', async ({ page }) => {
+  await page.goto('/compare')
+  const groups = page.getByRole('group', { name: '테마 묶음 선택' })
+  await expect(page.locator('.theme-group')).toHaveCount(9)
+  const all = await page.locator('.theme-group .set').count()
+  expect(all).toBeGreaterThan(80)
+  await groups.getByRole('button', { name: /^한국 그룹/ }).click()
+  await expect(page).toHaveURL('/compare?theme=groups')
+  await expect(page.locator('.theme-group')).toHaveCount(1)
+  await page.getByRole('button', { name: /^삼성그룹/ }).click()
+  await expect(page).toHaveURL('/compare?s=005930.KS,207940.KS,028260.KS,032830.KS,006400.KS')
+  await expect(page.locator('.cmp-line')).toHaveCount(5)
+  await page.goBack()
+  await expect(page.locator('.theme-group')).toHaveCount(1)
+  await groups.getByRole('button', { name: /^전체/ }).click()
+  await expect(page.locator('.theme-group .set')).toHaveCount(all)
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0)
+    // 카드 안의 글자가 잘리지 않는다 / No card clips its text
+    expect(await page.locator('.theme-group .set').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight + 1).length), `${width}px`).toBe(0)
+  }
+})
+
 for (const theme of ['dark', 'light']) {
   test(`five comparison lines keep their labels apart in the ${theme} theme`, async ({ page }, testInfo) => {
     states.get(page)!.distinctCharts = true

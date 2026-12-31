@@ -20,7 +20,7 @@ test.afterEach(async ({ page }) => {
 
 test('Korean filtering, export, reset and persistent density', async ({ page }) => {
   await page.goto('/?market=kr')
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.kr)
   await expect(page.getByRole('button', { name: '한국', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await quotes(page).getByRole('searchbox', { name: '종목 검색' }).fill('ㅅㅅㅈㅈ')
   await expect(rows(page)).toHaveCount(1)
@@ -36,7 +36,7 @@ test('Korean filtering, export, reset and persistent density', async ({ page }) 
   expect(csv.trim().split('\r\n')).toHaveLength(2)
 
   await quotes(page).getByRole('button', { name: '시세 보기 초기화' }).click()
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.kr)
   await quotes(page).getByRole('combobox', { name: '섹터', exact: true }).selectOption('Semiconductor')
   await quotes(page).getByRole('group', { name: '등락 필터' }).getByRole('button', { name: '하락' }).click()
   expect(await rows(page).count()).toBeGreaterThan(0)
@@ -87,6 +87,8 @@ test('added companies are searchable, watchable and available for AI analysis', 
   await expect(rows(page)).toHaveCount(1)
   await quotes(page).getByRole('button', { name: 'SO 관심 추가' }).click()
   await page.getByRole('button', { name: '한국', exact: true }).click()
+  // 시장이 바뀌면 필터가 초기화되므로 바뀐 표를 확인한 뒤 입력한다 / Filters reset with the market, so type only once the new table is shown
+  await expect(rows(page).first()).toContainText('삼성전자')
   await quotes(page).getByRole('searchbox', { name: '종목 검색' }).fill('롯데지주')
   await expect(rows(page)).toHaveCount(1)
   await quotes(page).getByRole('button', { name: '004990.KS 관심 추가' }).click()
@@ -158,13 +160,13 @@ test('a cold market failure still permits switching to another market', async ({
   await page.goto('/')
   await expect(quotes(page).getByRole('alert')).toBeVisible()
   await page.getByRole('button', { name: '한국', exact: true }).click()
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.kr)
   await expect(quotes(page).getByRole('alert')).toBeHidden()
 })
 
 test('skip link, command search and IME confirmation work from a non-Korean timezone', async ({ page }) => {
   await page.goto('/?market=kr')
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.kr)
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused()
   await page.keyboard.press('Enter')
@@ -224,7 +226,7 @@ test('market map sizes tiles by cap, reads out on hover and opens a stock', asyn
   await page.goto('/?market=kr')
   const map = page.getByRole('region', { name: '시장 지도 · 한국', exact: true })
   const tiles = map.locator('.map-tile')
-  await expect(tiles).toHaveCount(100)
+  await expect(tiles).toHaveCount(LISTED.kr)
   // 배치가 실제 폭으로 다시 계산되어 지도를 넘지 않는다 / The layout is redone for the real width and stays inside the map
   const { largestShare, outside } = await map.locator('.map').evaluate(node => {
     const box = node.getBoundingClientRect()
@@ -429,7 +431,7 @@ for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/?market=kr')
-    await expect(rows(page)).toHaveCount(100)
+    await expect(rows(page)).toHaveCount(LISTED.kr)
     if (width < 600) {
       await expect(quotes(page).getByRole('button', { name: '전체 열 보기' })).toBeVisible()
       await expect(rows(page).first().locator('.cell-symbol')).toBeHidden()

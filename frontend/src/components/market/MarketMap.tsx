@@ -3,9 +3,9 @@
  * The market map: one market's symbols on one screen, sized by market cap, coloured by the day's move, grouped by sector.
  *
  * 시세 표와 같은 쿼리(`['quotes', market]`)를 읽으므로 추가 요청이 없다. 같은 값이 바로 아래 시세 표에 글자로 있으므로,
- * 타일은 마우스와 터치용이고 키보드 순서에서는 뺀다 (표까지 가는 길에 Tab 100번을 만들지 않는다).
+ * 타일은 마우스와 터치용이고 키보드 순서에서는 뺀다 (표까지 가는 길에 Tab 200번을 만들지 않는다).
  * It reads the table's own query (`['quotes', market]`), so no extra request goes out. The table right below carries the
- * same values as text, so tiles serve pointer and touch and stay out of the tab order (no 100 stops on the way to it).
+ * same values as text, so tiles serve pointer and touch and stay out of the tab order (no 200 stops on the way to it).
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { type CSSProperties, useCallback, useMemo, useState } from 'react'
@@ -29,7 +29,7 @@ export interface MarketMapProps {
 }
 
 /** 실제 크기를 재기 전의 배치 기준(px) / The layout size used until the real one is measured */
-const INITIAL_SIZE = { width: 1000, height: 360 }
+const INITIAL_SIZE = { width: 1000, height: 560 }
 
 const nameOf = (quote: Quote) => quote.name_ko?.trim() || quote.name
 const place = ({ x, y, width, height }: Rect): CSSProperties => ({ left: x, top: y, width, height })

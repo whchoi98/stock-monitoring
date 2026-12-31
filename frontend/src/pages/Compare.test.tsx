@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import type { ChartData, StockDetail } from '../api/types.ts'
+import { COMPARE_THEMES, THEME_GROUPS } from '../lib/compareThemes.ts'
 import { watchlistStore } from '../lib/watchlistStore.ts'
 import { metrics, quote, renderPage, stubApi } from '../test/renderPage.tsx'
 import Compare from './Compare.tsx'
@@ -51,6 +52,32 @@ it.each([
   renderPage(<Compare />, '/compare')
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }))
   expect(address()).toBe(`/compare?s=${symbols}`)
+})
+
+it('테마를 묶음별로 보이고 고른 묶음은 주소에 남는다 / lists themes by group and keeps the chosen group in the address', () => {
+  stubApi(API)
+  renderPage(<Compare />, '/compare')
+  const groups = within(screen.getByRole('group', { name: '테마 묶음 선택' }))
+  expect(groups.getByRole('button', { name: `전체 ${COMPARE_THEMES.length}` }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(THEME_GROUPS.length)
+  fireEvent.click(groups.getByRole('button', { name: /^금융/ }))
+  expect(address()).toBe('/compare?theme=finance')
+  expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['금융'])
+  expect(screen.queryByRole('button', { name: /^생성형 AI/ })).toBeNull()
+  // 카드에는 시장과 종목 이름이 함께 있다 / A card names its market and stocks
+  expect(screen.getByRole('button', { name: /^투자은행/ }).textContent).toBe('투자은행미국골드만삭스, 모건스탠리, UBS')
+  fireEvent.click(groups.getByRole('button', { name: /^전체/ }))
+  expect(address()).toBe('/compare')
+})
+
+it('비교 화면에서 기간을 유지한 채 테마 목록으로 돌아간다 / returns to the themes and keeps the period', () => {
+  stubApi(API)
+  renderPage(<Compare />, '/compare?s=AAPL,MSFT&period=1y')
+  fireEvent.click(screen.getByRole('link', { name: '테마 목록' }))
+  expect(address()).toBe('/compare?period=1y')
+  fireEvent.click(screen.getByRole('button', { name: /^금융/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^투자은행/ }))
+  expect(address()).toBe('/compare?s=GS,MS,UBS&period=1y')
 })
 
 it('뒤늦게 상장한 종목이 비교 기간을 줄이면 이유를 밝힌다 / says why a late listing shortens the comparison', async () => {

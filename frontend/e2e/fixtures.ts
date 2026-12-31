@@ -1,7 +1,7 @@
 /**
- * 2026-09-13 공개 API와 두 시장 전 종목의 시세 스냅샷을 사용한다. 그 뒤 상장한 ANT 행만 2026-12-31 응답이다. 파생 종목·기간
- * 응답과 AI는 모의 응답이다.
- * Public API and full quote snapshots from 2026-09-13; only ANT, listed later, was captured on 2026-12-31. Detail/period
+ * 공개 API와 두 시장 전 종목의 시세 스냅샷을 사용한다. 시장별 1–100번 행은 2026-09-13, 나머지는 2026-12-31 응답이다. 파생
+ * 종목·기간 응답과 AI는 모의 응답이다.
+ * Public API and full quote snapshots: rows 1–100 of each market from 2026-09-13, the rest from 2026-12-31. Detail/period
  * variants and AI output are synthetic.
  * No upstream service is contacted.
  */
