@@ -544,7 +544,8 @@ def test_fetch_quotes_retries_only_the_missing_symbols(monkeypatch, caplog, slee
     assert calls[:primary_calls] == [[s] for s in config.US_STOCKS]
     assert calls[primary_calls:] == [[s] for s in missing]  # 빠진 심볼만 / only the missing ones
     low, high = market_data.QUOTE_RETRY_BACKOFF
-    assert len(sleeps) == 1 and low <= sleeps[0] <= high
+    # 배치 재시도 앞과 누락분 재시도 앞에 한 번씩 / once before the batch retry and once before the missing-only retry
+    assert len(sleeps) == 2 and all(low <= delay <= high for delay in sleeps)
     assert any(p.get("event") == "quote_download_failed" for p in _warning_payloads(caplog))
 
 
@@ -571,7 +572,7 @@ def test_fetch_quotes_retries_and_raises_when_the_primary_pass_is_all_empty(monk
 
     # 1차 패스 + 빠진 전 심볼 재시도 / the primary pass plus a retry of every missing symbol
     assert calls == [[s] for s in config.US_STOCKS] * 2
-    assert len(sleeps) == 1
+    assert len(sleeps) == 2  # 배치 재시도와 누락분 재시도 / the batch retry and the missing-only retry
     assert "quotes_empty" in {p.get("event") for p in _warning_payloads(caplog)}
 
 
@@ -587,8 +588,8 @@ def test_quote_budget_scales_with_symbol_count_and_clamps_to_the_ceiling():
     the ceiling binds explicit.
     """
     assert market_data._quote_budget(10) == pytest.approx(market_data.QUOTE_BUDGET_PER_SYMBOL * 10)
-    # 현재 유니버스(50심볼)에서는 상한이 유효하다 — 그 한계는 60s/45s 천장이 정한 것이다
-    # At the current 50-symbol universe the clamp binds; that limit is set by the 60s/45s ceilings
+    # 현재 유니버스에서는 상한이 유효하다 — 그 한계는 60s/45s 천장이 정한 것이다
+    # At the current universe the clamp binds; that limit is set by the 60s/45s ceilings
     universe = len(config.US_STOCKS)
     assert market_data.QUOTE_BUDGET_PER_SYMBOL * universe > market_data.QUOTE_FETCH_DEADLINE_MAX
     assert market_data._quote_budget(universe) == market_data.QUOTE_FETCH_DEADLINE_MAX

@@ -61,7 +61,7 @@ payload = json.load(sys.stdin)
 rows = payload["data"]
 symbols = {row["symbol"] for row in rows}
 currency = "USD" if market == "us" else "KRW"
-expected = {"us": 101, "kr": 100}[market]
+expected = {"us": 200, "kr": 200}[market]
 print("   market:", market, "rows:", len(rows), "asOf:", payload["asOf"])
 if len(rows) != expected or len(symbols) != expected or not all(
     row["market"] == market and row["currency"] == currency

@@ -31,6 +31,7 @@ const SECTOR_LABEL: Record<string, string> = {
   Internet: '인터넷',
   Materials: '소재',
   'Non-Ferrous': '비철금속',
+  'Real Estate': '부동산',
   Securities: '증권',
   Semiconductor: '반도체',
   Shipbuilding: '조선',

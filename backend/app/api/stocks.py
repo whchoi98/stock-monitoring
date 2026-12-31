@@ -94,7 +94,7 @@ def live_quote(state: AppState, symbol: str) -> Optional[Tuple[dict, str]]:
     """
     `quotes:{market}` L1 캐시에서 해당 종목 시세를 읽는다 / Read the symbol's quote from the `quotes:{market}` L1 cache.
 
-    L1만 본다: 상세 요청이 시장 전체 시세 조회(100종목)를 유발해서는 안 된다.
+    L1만 본다: 상세 요청이 시장 전체 시세 조회(200종목)를 유발해서는 안 된다.
     캐시가 없거나 종목이 없으면 None -> 호출부는 캐시된 상세의 가격으로 폴백한다 (오류 아님).
     L1 only: a detail request must never trigger a full-market quotes fetch. A missing cache or
     a missing symbol yields None, and the caller falls back to the cached detail's own price (not an error).

@@ -35,8 +35,8 @@ logger = logging.getLogger(__name__)
 # 갱신 대상 시장 / Markets refreshed every cycle
 MARKETS = ("us", "kr")
 
-# 시총은 종목별 L1 보조 캐시(최대 200키)로 보존한다. 배치 값은 즉시 갱신하고 누락분만 보완한다.
-# Per-symbol L1 cap cache (at most 200 keys). Remember batch values; supplement only missing caps.
+# 시총은 종목별 L1 보조 캐시(최대 400키)로 보존한다. 배치 값은 즉시 갱신하고 누락분만 보완한다.
+# Per-symbol L1 cap cache (at most 400 keys). Remember batch values; supplement only missing caps.
 KEY_MARKET_CAPS = "market:caps"
 MARKET_CAP_TTL = 600
 

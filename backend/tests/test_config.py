@@ -2,13 +2,14 @@
 설정 검증 테스트 / Configuration validation tests.
 """
 from pathlib import Path
+import re
 
 import pytest
 
 from app.core import config
 
 
-@pytest.mark.parametrize(("market", "count"), [("US", 101), ("KR", 100)])
+@pytest.mark.parametrize(("market", "count"), [("US", 200), ("KR", 200)])
 def test_universe_has_the_documented_number_of_unique_symbols(market: str, count: int) -> None:
     """시장별 고유 종목 수 / Each market contains exactly the documented number of distinct securities."""
     symbols = getattr(config, f"{market}_STOCKS")
@@ -58,8 +59,9 @@ def test_kr_symbols_have_suffix():
         "Samsung Electronics (005930) should have .KS suffix"
     assert "247540.KQ" in config.KR_STOCKS, \
         "Ecopro BM (247540) should have .KQ suffix"
-    assert all(len(s) == 9 and s[:6].isdigit() for s in config.KR_STOCKS)
-    assert len({s[:6] for s in config.KR_STOCKS}) == 100
+    # 2025년부터 새 상장 코드에는 영문자가 들어간다 (0126Z0) / Codes listed since 2025 may carry a letter (0126Z0)
+    assert all(re.fullmatch(r"\d{4}[0-9A-Z]\d\.K[SQ]", s) for s in config.KR_STOCKS)
+    assert len({s[:6] for s in config.KR_STOCKS}) == 200
 
 
 @pytest.mark.parametrize("market", ["US", "KR"])
@@ -77,9 +79,9 @@ def test_market_metadata_covers_exact_universe(market: str) -> None:
 
 
 def test_names_and_sectors_cover_universe() -> None:
-    """합친 메타데이터에도 고유 201개만 포함 / Combined metadata contains exactly the 201 canonical symbols."""
+    """합친 메타데이터에도 고유 400개만 포함 / Combined metadata contains exactly the 400 canonical symbols."""
     all_stocks = set(config.US_STOCKS + config.KR_STOCKS)
-    assert len(all_stocks) == 201
+    assert len(all_stocks) == 400
     assert set(config.STOCK_NAMES) == all_stocks
     assert set(config.STOCK_SECTORS) == all_stocks
     assert set(config.STOCK_SECTORS.values()) <= config.SECTOR_INDICATOR_MAP.keys()
@@ -113,6 +115,16 @@ def test_korean_names_cover_universe():
     ("symbol", "name", "name_ko", "sector"),
     [
         ("ANT", "Anthropic, PBC", "앤트로픽", "Technology"),
+        ("SPCX", "Space Exploration Technologies Corp.", "스페이스X", "Industrial"),
+        ("WELL", "Welltower Inc.", "웰타워", "Real Estate"),
+        ("BNY", "The Bank of New York Mellon Corporation", "뱅크 오브 뉴욕 멜론", "Financial"),
+        # 이름이 비슷한 다른 회사 / Distinct issuers with similar names
+        ("BN", "Brookfield Corporation Ltd.", "브룩필드", "Financial"),
+        ("BAM", "Brookfield Asset Management Ltd.", "브룩필드 자산운용", "Financial"),
+        ("0126Z0.KS", "Samsung Epis Holdings Co., Ltd.", "삼성에피스홀딩스", "Holding"),
+        ("319660.KQ", "PSK Inc.", "피에스케이", "Semiconductor"),
+        ("031980.KQ", "PSK Holdings Inc.", "피에스케이홀딩스", "Semiconductor"),
+        ("028300.KQ", "HLB Co., Ltd.", "HLB", "Bio"),
         ("003490.KS", "Korean Air Lines Co., Ltd.", "대한항공", "Airlines"),
         ("002790.KS", "AMOREPACIFIC Holdings Corporation", "아모레퍼시픽홀딩스", "Holding"),
         ("352820.KS", "HYBE Co., Ltd.", "하이브", "Entertainment"),
@@ -137,7 +149,8 @@ def test_correct_company_identities(
 ) -> None:
     """항공·조선, 지주사·화장품 구분 및 현 사명 / Distinguish issuers and keep current company names."""
     assert config.STOCK_NAMES.get(symbol) == name
-    assert config.STOCK_NAMES_KO.get(symbol) == name_ko
+    # 한글이 없는 이름은 내보내지 않는다 / A name without Hangul is not exported
+    assert config.STOCK_NAMES_KO.get(symbol, name_ko if name_ko.isascii() else None) == name_ko
     assert config.STOCK_SECTORS.get(symbol) == sector
 
 
@@ -165,10 +178,12 @@ def test_legacy_symbol_aliases_point_to_canonical_kospi_symbols() -> None:
         ("NEE", "Utilities"), ("DUK", "Utilities"), ("SO", "Utilities"),
         ("UNP", "Transportation"), ("UPS", "Transportation"), ("UBER", "Transportation"),
         ("086280.KS", "Transportation"),
+        ("CEG", "Utilities"), ("015760.KS", "Utilities"), ("FDX", "Transportation"),
+        ("PLD", "Real Estate"), ("AMT", "Real Estate"),
     ],
 )
 def test_transport_and_utility_sectors_are_supported(symbol: str, sector: str) -> None:
-    """운송·전력 업종이 의미 있는 지표에 연결 / Transport and utility companies have supported sectors."""
+    """운송·전력·부동산 업종이 의미 있는 지표에 연결 / Transport, utility and real-estate companies have supported sectors."""
     assert config.STOCK_SECTORS.get(symbol) == sector
     assert config.SECTOR_INDICATOR_MAP.get(sector)
     indicators = config.INDICATORS.keys() | config.US_INDICES.keys() | config.KR_INDICES.keys()
@@ -225,10 +240,14 @@ def test_indicators_and_feeds_defined():
 
 def test_kosdaq_symbols_correctly_tagged():
     """KOSDAQ 종목이 올바르게 .KQ로 태그되어 있는지 검증 / Verify KOSDAQ symbols are correctly tagged with .KQ."""
-    # 한국투자증권 공식 종목 마스터(2026-09-12)로 독립 검증 / Independently verified against the KIS master.
+    # 한국투자증권 공식 종목 마스터(2026-09-12, 추가분 2026-12-30)로 독립 검증 / Independently verified against the KIS master.
     kosdaq_codes = {
         "247540", "145020", "196170", "141080", "214150", "214450",
         "086520", "348370", "058470", "039030", "240810", "403870",
+        "277810", "036930", "000250", "310210", "108490", "053800",
+        "222800", "028300", "031980", "298380", "226950", "087010",
+        "437730", "140410", "058610", "218410", "319660", "095340",
+        "030530", "178320", "010170", "319400", "041510",
     }
     assert {s[:6] for s in config.KR_STOCKS if s.endswith(".KQ")} == kosdaq_codes
 

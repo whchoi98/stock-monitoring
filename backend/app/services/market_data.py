@@ -166,12 +166,14 @@ INDICATOR_FETCH_DEADLINE = 5
 #     constant also changes meaning with the symbol count, whereas a per-symbol budget grows with the
 #     universe, gives up sooner on a small market, and makes the clamp point explicit.
 #
-# 100심볼에서는 순차 history 조회만으로 20초 내 전체 수집을 보장할 수 없다. 따라서 시세는
-# Yahoo quote 엔드포인트의 단일 HTTP 배치를 우선 사용하고, 빠진 심볼의 history 폴백도 같은
-# 20초 예산을 공유한다. 병렬 버스트나 예산 연장 없이 커버리지 게이트 + stale 폴백을 유지한다.
-# At 100 symbols, serial history alone cannot reliably finish within 20s. A single HTTP request to
-# Yahoo's quote endpoint is primary; missing-symbol history fallback shares that same budget.
-# No parallel bursts or extended deadlines; coverage gates and stale fallback remain in force.
+# 200심볼에서 순차 history는 일부 누락을 메우는 용도다: 2026-12-31 측정(0.46s/심볼)으로 20초에 약 43종목이라
+# 전체의 60% 하한을 채우지 못한다. 따라서 시세는 Yahoo quote 엔드포인트의 단일 HTTP 배치를 우선 사용하고
+# (200심볼 0.3~0.4초), 통째로 실패하면 배치를 한 번 더 묻는다. 모두 같은 20초 예산을 공유하며 병렬 버스트나
+# 예산 연장 없이 커버리지 게이트 + stale 폴백을 유지한다.
+# At 200 symbols serial history only fills gaps: at 0.46s each (measured 2026-12-31) 20s buys about 43 symbols, short of
+# the 60% floor. A single HTTP request to Yahoo's quote endpoint is primary (0.3-0.4s for 200) and is asked once more when
+# it fails outright. Everything shares the same 20s budget; no parallel bursts or extended deadlines, and the coverage
+# gate plus stale fallback remain in force.
 QUOTE_BUDGET_PER_SYMBOL = 0.9  # 실측 0.3s/심볼 × 3배 열화 허용 / measured 0.3s × 3× degradation
 QUOTE_FETCH_DEADLINE_MAX = 20
 
@@ -793,7 +795,9 @@ def fetch_quotes(market: Literal["us", "kr"]) -> list[Quote]:
 
     전략 / Strategy:
       1. 배치: Yahoo quote 엔드포인트에 시장 전체를 한 번에 요청한다 (history 병렬화 없음).
+         통째로 실패하면 지터 백오프 후 한 번만 다시 요청한다 - 200종목 전부를 순차로 받을 예산은 없다.
          Batch: one request for the whole market to Yahoo's quote endpoint, without parallel history.
+         When it fails outright it is asked once more after a jittered backoff: the budget cannot cover all 200 serially.
       2. 순차 폴백: 빠진 심볼만 config 순서대로 history 조회. 여전히 빠진 심볼은 남은 예산
          안에서 지터 백오프 후 한 번 더 재시도한다.
          Serial fallback: history for missing symbols in config order, then at most one jittered
@@ -831,6 +835,9 @@ def fetch_quotes(market: Literal["us", "kr"]) -> list[Quote]:
 
     deadline = _now() + _quote_budget(len(symbols))
     parsed = _batch_quotes(symbols, market, currency, names, sectors, deadline)
+    if not parsed and (remaining := deadline - _now()) > 0:
+        time.sleep(_retry_delay(remaining))
+        parsed = _batch_quotes(symbols, market, currency, names, sectors, deadline)
     missing = [symbol for symbol in symbols if symbol not in parsed]
     if missing:
         parsed.update(_quote_pass(missing, market, currency, names, sectors, deadline, "primary"))

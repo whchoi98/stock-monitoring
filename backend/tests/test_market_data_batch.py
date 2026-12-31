@@ -132,6 +132,55 @@ def test_batch_error_falls_back_with_warning(batch, monkeypatch, caplog):
     assert "quote_batch_failed" in caplog.text
 
 
+def test_failed_batch_is_asked_once_more_before_history(monkeypatch, caplog):
+    """
+    배치가 통째로 실패하면 배치를 한 번 더 묻는다 - 200종목을 순차로 받으면 예산 안에 하한 60%를 채우지 못한다.
+    A failed batch is asked once more: 200 serial requests cannot reach the 60% floor within the budget.
+
+    2026-12-31 운영에서 같은 엔드포인트가 잠깐 401을 돌려준 일을 재현한다 (yfinance의 자체 재시도 뒤에도 남은 실패).
+    Reproduces the brief 401 this endpoint gave production on 2026-12-31, after yfinance's own retry.
+    """
+    calls, sleeps = [], []
+
+    class FlakyData:
+        def get_raw_json(self, url, params, timeout):
+            calls.append(params["symbols"].split(","))
+            if len(calls) == 1:
+                raise RuntimeError("HTTP Error 401: ")
+            return {"quoteResponse": {"result": [quote_row(s) for s in calls[-1]], "error": None}}
+
+    monkeypatch.setattr(market_data, "YfData", FlakyData)
+    monkeypatch.setattr(market_data.time, "sleep", sleeps.append)
+    monkeypatch.setattr(market_data.yf, "download", lambda *a, **k: pytest.fail("the retry already returned every symbol"))
+
+    with caplog.at_level(logging.WARNING, logger="app.services.market_data"):
+        quotes = market_data.fetch_quotes("us")
+
+    assert [q.symbol for q in quotes] == config.US_STOCKS
+    assert calls == [config.US_STOCKS] * 2
+    low, high = market_data.QUOTE_RETRY_BACKOFF
+    assert len(sleeps) == 1 and low <= sleeps[0] <= high
+    assert caplog.text.count("quote_batch_failed") == 1
+
+
+def test_batch_is_not_retried_after_the_deadline(monkeypatch):
+    """예산이 끝나면 배치도 다시 묻지 않는다 / Past the deadline the batch is not asked again."""
+    calls, clock = [], {"t": 0.0}
+
+    class SlowFailure:
+        def get_raw_json(self, url, params, timeout):
+            calls.append(timeout)
+            clock["t"] += market_data.QUOTE_FETCH_DEADLINE_MAX
+            raise RuntimeError("timed out")
+
+    monkeypatch.setattr(market_data, "YfData", SlowFailure)
+    monkeypatch.setattr(market_data, "_now", lambda: clock["t"])
+    monkeypatch.setattr(market_data.time, "sleep", lambda _: pytest.fail("no backoff without budget left"))
+    with pytest.raises(market_data.QuotesUnavailableError):
+        market_data.fetch_quotes("us")
+    assert len(calls) == 1
+
+
 def test_batch_and_fallback_share_one_deadline(batch, monkeypatch, caplog):
     _calls, payload = batch
     symbols = config.US_STOCKS

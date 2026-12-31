@@ -24,9 +24,9 @@ logger = logging.getLogger(__name__)
 # 한국 종목 접미사 / Korean ticker suffixes
 KR_SUFFIXES = (".KS", ".KQ")
 
-# 라우트가 받아들이는 심볼 유니버스 (US 101 + KR 100).
+# 라우트가 받아들이는 심볼 유니버스 (US 200 + KR 200).
 # 캐시 키는 이 집합을 통과한 심볼로만 만들어지므로 계층 캐시의 키/락 맵도 함께 유한해진다.
-# Symbol universe accepted by the routes (US 101 + KR 100). Cache keys are only ever built from
+# Symbol universe accepted by the routes (US 200 + KR 200). Cache keys are only ever built from
 # symbols that pass this check, which is what keeps the tiered cache's key and lock maps finite.
 SYMBOL_UNIVERSE = frozenset(config.US_STOCKS) | frozenset(config.KR_STOCKS)
 
