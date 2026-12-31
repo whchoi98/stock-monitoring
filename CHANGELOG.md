@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Show sector and indicator names in Korean; filters, CSV and AI input keep the original values
 - Set Korean wording in Pretendard throughout, and reduce 18 font sizes to seven tokens and spacing to a 4px grid, both checked by a test
-- State the as-of time once in the status bar and the time once per news item; a panel shows its own time only when it differs by more than ten minutes
+- State the as-of time once in the status bar and the time once per news item; a panel shows its own time only when its data has outlived the server's refresh cycle
 
 ## [0.2.0] - 2026-12-27
 
@@ -148,7 +148,7 @@ First production release.
 ### Changed
 - 섹터와 지표 이름을 한국어로 표시한다. 필터, CSV, AI 입력은 원래 값을 유지한다
 - 한국어 문구의 글꼴을 Pretendard로 통일했다. 글자 크기 18종을 토큰 7개로, 간격을 4px 단위로 정리하고 테스트로 검사한다
-- 기준 시각은 상태 바에, 기사 시각은 기사마다 한 번만 표시한다. 패널은 10분 넘게 차이 날 때만 자기 시각을 보인다
+- 기준 시각은 상태 바에, 기사 시각은 기사마다 한 번만 표시한다. 패널은 데이터가 서버 갱신 주기를 넘겼을 때만 자기 시각을 보인다
 
 ## [0.2.0] - 2026-12-27
 

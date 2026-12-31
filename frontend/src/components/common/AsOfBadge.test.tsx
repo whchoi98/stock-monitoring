@@ -129,4 +129,20 @@ describe('AsOfBadge', () => {
     rerender(<ShellStatusContext value={shell}><AsOfBadge asOf={secondsAgo(31 * 60)} /></ShellStatusContext>)
     expect(container.textContent).toBe('31분 전 기준')
   })
+
+  it('갱신 주기 안의 데이터는 정상이므로 알리지 않고 주기를 넘기면 보인다 / silent within its refresh cycle, shown past it', () => {
+    freezeClock()
+    const shell = { problem: null, asOf: secondsAgo(60) }
+    const hour = 60 * 60_000
+    const { container, rerender } = render(
+      <ShellStatusContext value={shell}><AsOfBadge asOf={secondsAgo(26 * 60)} cycleMs={hour} /></ShellStatusContext>,
+    )
+    expect(container.innerHTML).toBe('')
+
+    // 다시 받아 오는 시간으로 10분을 더 준다 / Ten more minutes allow for the refetch itself
+    rerender(<ShellStatusContext value={shell}><AsOfBadge asOf={secondsAgo(69 * 60)} cycleMs={hour} /></ShellStatusContext>)
+    expect(container.innerHTML).toBe('')
+    rerender(<ShellStatusContext value={shell}><AsOfBadge asOf={secondsAgo(71 * 60)} cycleMs={hour} /></ShellStatusContext>)
+    expect(container.textContent).toBe('1시간 전 기준')
+  })
 })

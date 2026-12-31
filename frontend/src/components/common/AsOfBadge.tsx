@@ -49,9 +49,11 @@ export interface AsOfBadgeProps {
    * The envelope's `asOf` ISO string; it is undefined while a hook loads or after it fails.
    */
   asOf: string | undefined
+  /** 서버가 이 데이터를 다시 받아 오는 주기(`lib/freshness.ts`) — 주기 안이면 정상이라 알리지 않는다 / How often the server refetches this data; within it nothing is wrong, so nothing shows */
+  cycleMs?: number
 }
 
-export function AsOfBadge({ asOf }: AsOfBadgeProps) {
+export function AsOfBadge({ asOf, cycleMs }: AsOfBadgeProps) {
   // 값이 아니라 재렌더만 필요하다 — 경과 시간은 렌더 시점의 Date.now()로 계산해야 항상 최신이다.
   // Only a re-render is needed, not a value: the age is computed from Date.now() at render time so it
   // can never lag behind.
@@ -79,6 +81,9 @@ export function AsOfBadge({ asOf }: AsOfBadgeProps) {
 
   // 상태 바가 이미 말한 시각을 패널마다 되풀이하지 않는다 / Do not repeat on every panel what the status bar already says
   if (shellAsOf !== undefined && Date.parse(shellAsOf) - at <= SAME_TIME_MS) return null
+  // 다시 받아 오는 데 걸리는 여유까지 본다 / Allows some slack for the refetch itself
+  if (cycleMs !== undefined && age <= cycleMs + SAME_TIME_MS) return null
+
   const minutes = Math.floor(age / MINUTE_MS)
   const elapsed = minutes >= 1440
     ? `${Math.floor(minutes / 1440)}일`

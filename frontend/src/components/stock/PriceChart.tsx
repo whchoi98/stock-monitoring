@@ -52,6 +52,7 @@ import {
   formatVolume,
   type Currency,
 } from '../../lib/format.ts'
+import { CHART_CYCLE_MS } from '../../lib/freshness.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
 import { Panel } from '../common/Panel.tsx'
@@ -923,7 +924,7 @@ export function PriceChart({ symbol, currency, levels, defaultView = 'candle' }:
       : null
 
   return (
-    <Panel id="price-action" eyebrow="PRICE ACTION" title="가격 차트" action={<AsOfBadge asOf={asOf} />}>
+    <Panel id="price-action" eyebrow="PRICE ACTION" title="가격 차트" action={<AsOfBadge asOf={asOf} cycleMs={CHART_CYCLE_MS[period]} />}>
       <div className="chart-toolbar">
         {/* `role="group"` + `aria-pressed` 토글 — 바뀌는 것은 canvas 하나라 tablist 모델이 맞지 않는다 / Labelled groups of pressed toggles */}
         <div className="chart-toolbar-group">

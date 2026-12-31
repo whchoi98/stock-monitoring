@@ -21,7 +21,7 @@ Real-time stock monitoring dashboard on Yahoo Finance data — quotes, charts, f
 ### Frontend (`frontend/`)
 - React 19 + TypeScript (strict) + Vite 8
 - @tanstack/react-query (서버 상태·폴링), react-router-dom 7.18.8, lightweight-charts, react-markdown, @fontsource/pretendard
-- 테스트 / Tests: vitest + @testing-library/react 545개 (colocated `.test.tsx`) · Playwright 브라우저 회귀 24개 · 린트 / Lint: oxlint
+- 테스트 / Tests: vitest + @testing-library/react 548개 (colocated `.test.tsx`) · Playwright 브라우저 회귀 25개 · 린트 / Lint: oxlint
 - UI: 터미널 디자인 언어 (ADR-001) — 패널 그리드 워크스페이스, 마켓 스트립, 워치리스트 레일, 앰버 액센트, JetBrains Mono 숫자 / Terminal design language: panel-grid workspace, market strip, watchlist rail, amber accent, mono numerals
 
 ### Infrastructure (`infra/`)
@@ -43,7 +43,7 @@ frontend/             - React 19 + TS + Vite 8
   src/api/            - client(fetch 래퍼·ApiError), queries(react-query 훅·폴링 상수·useSymbolUniverse), types
   src/components/     - common/(Panel·MarketStrip·SymbolSearch·StatusBar·UpdateToast·NewsList…) market/(MarketPulse·MarketMap·StockTable…) stock/(Watchlist·PriceChart·OrderBook·AIPanel…)
   src/pages/          - Dashboard(시장 워크스페이스), StockDetail(종목 워크스페이스), ArticleAnalysis
-  src/lib/            - format, clock, labels(섹터·지표 한국어 표시 이름), connection(연결 문제 분류), search(+hangul 초성), markets(QuoteScope), scopedQuotes, newsFilter, localStore(+watchlist/alerts/panel 스토어 — 브라우저 전용), online(오프라인 배지), stickyOffsets(고정 블록 실측 높이 → 토스트 앵커), aiMessages, articleLink, sse
+  src/lib/            - format, clock, labels(섹터·지표 한국어 표시 이름), connection(연결 문제 분류), freshness(종목 데이터 갱신 주기 — 백엔드 TTL과 동일), search(+hangul 초성), markets(QuoteScope), scopedQuotes, newsFilter, localStore(+watchlist/alerts/panel 스토어 — 브라우저 전용), online(오프라인 배지), stickyOffsets(고정 블록 실측 높이 → 토스트 앵커), aiMessages, articleLink, sse
   public/icons/       - PWA 아이콘 — 192/512/maskable은 vite.config.ts의 VitePWA 매니페스트가, apple-touch는 index.html이 참조
   e2e/                - Playwright browser regressions (production build, offline API snapshots)
   src/styles/         - tokens.css(디자인 토큰 — 색상 하드코딩 금지), global.css, workspace.css
@@ -65,7 +65,7 @@ Makefile              - build(프론트→backend/static) / run(:8000) / test(�
 ```bash
 # 테스트 / Tests
 cd backend && .venv/bin/pytest -q          # 백엔드 (511)
-cd frontend && npx vitest run              # 프론트 (545)
+cd frontend && npx vitest run              # 프론트 (548)
 make test                                  # 전체 (두 스위트 모두 실행 후 종합 판정)
 # CI: .github/workflows/ci.yml — push/PR마다 위 두 스위트 + tsc -b + oxlint
 

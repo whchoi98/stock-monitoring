@@ -159,13 +159,13 @@ stock-monitoring/
 ## Testing
 
 ```bash
-# Run all tests (backend + frontend) — 511 pytest + 545 vitest
+# Run all tests (backend + frontend) — 511 pytest + 548 vitest
 make test
 
 # Backend only (pytest, 511 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 545 tests) + type check + lint
+# Frontend only (vitest, 548 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days
@@ -361,13 +361,13 @@ stock-monitoring/
 ## 테스트
 
 ```bash
-# Run all tests (backend + frontend) — 511 pytest + 545 vitest
+# Run all tests (backend + frontend) — 511 pytest + 548 vitest
 make test
 
 # Backend only (pytest, 511 tests)
 cd backend && .venv/bin/pytest -q
 
-# Frontend only (vitest, 545 tests) + type check + lint
+# Frontend only (vitest, 548 tests) + type check + lint
 cd frontend && npx vitest run && npx tsc -b && npm run lint
 
 # CI also builds and runs the 18 browser scenarios, retaining reports for 7 days

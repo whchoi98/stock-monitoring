@@ -7,6 +7,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useStockNews } from '../../api/queries.ts'
+import { COMPANY_NEWS_CYCLE_MS } from '../../lib/freshness.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
 import { NewsList } from '../common/NewsList.tsx'
@@ -31,7 +32,7 @@ export function StockNews({ symbol }: StockNewsProps) {
   const items = data ?? []
 
   return (
-    <Panel id="stock-news" eyebrow="NEWS WIRE" title="종목 뉴스" action={<AsOfBadge asOf={asOf} />} flush>
+    <Panel id="stock-news" eyebrow="NEWS WIRE" title="종목 뉴스" action={<AsOfBadge asOf={asOf} cycleMs={COMPANY_NEWS_CYCLE_MS} />} flush>
       <DataNotice error={data === undefined ? null : error} onRetry={retry} />
       {error !== null && data === undefined ? (
         <PanelError onRetry={retry} message="종목 뉴스를 불러오지 못했습니다" />

@@ -20,10 +20,15 @@ interface Snapshots {
 }
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/market.json', import.meta.url), 'utf8')) as Snapshots
+/** 개요 응답의 시각 / When the overview snapshot was taken */
+export const OVERVIEW_AT = Date.parse(fixtures.overview.asOf)
+
 export interface ApiState {
   failedMarkets: Set<string>
   /** 모든 API 연결을 끊는다 / Drops every API connection */
   unreachable: boolean
+  /** 서버가 길게 캐시하는 종목 응답이 개요보다 오래된 정도 / How much older the long-cached stock responses are than the overview */
+  stockAgeMs?: number
   aiRequests: number
   waitForMarket?: (market: string) => Promise<void>
 }
@@ -67,10 +72,12 @@ export async function mockApi(page: Page): Promise<ApiState> {
     if (url.pathname === '/api/market/news') return json(fixtures.news)
     if (url.pathname.startsWith('/api/stocks/')) {
       const suffix = parts[4]
-      if (suffix === 'chart') return json({ ...fixtures.chart, data: { ...fixtures.chart.data, symbol, period: url.searchParams.get('period') } })
-      if (suffix === 'news') return json(fixtures.stockNews)
+      const aged = state.stockAgeMs === undefined ? undefined : new Date(OVERVIEW_AT - state.stockAgeMs).toISOString()
+      const at = aged === undefined ? {} : { asOf: aged }
+      if (suffix === 'chart') return json({ ...fixtures.chart, ...at, data: { ...fixtures.chart.data, symbol, period: url.searchParams.get('period') } })
+      if (suffix === 'news') return json({ ...fixtures.stockNews, ...at })
       if (suffix === 'orderbook') return json(fixtures.orderbook)
-      if (suffix === 'investors') return json(fixtures.investors)
+      if (suffix === 'investors') return json({ ...fixtures.investors, ...at })
       const quote = [...fixtures.us.data, ...fixtures.kr.data].find(row => row.symbol === symbol)
       if (quote === undefined) return json({ detail: 'not_found' }, 404)
       return json({
@@ -79,6 +86,7 @@ export async function mockApi(page: Page): Promise<ApiState> {
           ...fixtures.stock.data, ...quote,
           day_change: quote.change, day_change_pct: quote.change_pct,
           prev_close: quote.price - quote.change,
+          ...(aged === undefined ? {} : { last_updated: aged }),
         },
       })
     }

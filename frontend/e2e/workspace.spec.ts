@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { mockApi, type ApiState } from './fixtures.ts'
+import { mockApi, OVERVIEW_AT, type ApiState } from './fixtures.ts'
 
 const states = new WeakMap<Page, ApiState>()
 const errors = new WeakMap<Page, string[]>()
@@ -355,6 +355,23 @@ test('all five indices are readable at tablet and laptop widths', async ({ page 
     await page.setViewportSize({ width, height: 800 })
     expect(await strip.evaluate(element => element.scrollWidth - element.clientWidth), `${width}px`).toBeLessThanOrEqual(0)
   }
+})
+
+test('stock panels within their refresh cycle do not repeat the as-of time', async ({ page }) => {
+  // 운영처럼 차트·뉴스·투자자 동향·재무는 시세보다 26분 오래됐다 / As in production, these are 26 minutes older than the quotes
+  states.get(page)!.stockAgeMs = 26 * 60_000
+  await page.clock.setFixedTime(new Date(OVERVIEW_AT + 60_000))
+  await page.goto('/stocks/AAPL')
+  await expect(page.locator('.price-chart canvas').first()).toBeVisible()
+  await expect(page.locator('.news-item').first()).toBeVisible()
+  await expect(page.getByText(/전 기준$/)).toHaveCount(0)
+  await expect(page.locator('.statusbar')).toContainText('기준 10:53')
+
+  // 주기를 넘긴 데이터는 자기 시각을 보인다 / Data past its cycle still says so
+  await page.clock.setFixedTime(new Date(OVERVIEW_AT + 2 * 60 * 60_000))
+  states.get(page)!.stockAgeMs = 90 * 60_000
+  await page.reload()
+  await expect(page.getByRole('region', { name: '가격 차트' }).getByText('3시간 전 기준')).toBeVisible()
 })
 
 test('return figures keep a margin inside their cells', async ({ page }) => {

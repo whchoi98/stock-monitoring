@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useInvestors } from '../../api/queries.ts'
 import type { InvestorRow } from '../../api/types.ts'
 import { changeClass, formatVolume } from '../../lib/format.ts'
+import { INVESTOR_CYCLE_MS } from '../../lib/freshness.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
 import { Panel } from '../common/Panel.tsx'
@@ -59,7 +60,7 @@ export function InvestorPanel({ symbol }: InvestorPanelProps) {
       action={
         <>
           <SimulatedBadge />
-          <AsOfBadge asOf={asOf} />
+          <AsOfBadge asOf={asOf} cycleMs={INVESTOR_CYCLE_MS} />
         </>
       }
     >

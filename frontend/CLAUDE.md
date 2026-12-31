@@ -15,7 +15,7 @@ Stock monitoring SPA laid out as a terminal workspace (ADR-001), served by the F
 ```bash
 cd frontend
 npm run dev            # dev 서버 (백엔드는 make run으로 :8000)
-npx vitest run         # 테스트 545개 (colocated *.test.tsx / *.test.ts)
+npx vitest run         # 테스트 548개 (colocated *.test.tsx / *.test.ts)
 npm run test:e2e       # production build + 18 Chromium scenarios; fixtures, no AWS/Yahoo calls
 npx oxlint             # 린트
 npx tsc -b             # 타입 체크 (build:deploy는 tsc를 생략한다)
@@ -42,7 +42,7 @@ npm run build:deploy   # vite build --outDir ../backend/static (emptyOutDir — 
 - `quoteFilter.ts`는 결측값을 정렬 방향과 무관하게 마지막에 둔다. `quoteCsv.ts`는 화면 순서·원본 숫자·통화를 보존하고 텍스트 수식 해석을 방어한다. / Null-last sorting and safe displayed-order CSV.
 - `DataNotice`는 **실제로 남아 있는 데이터가 있을 때만** 사용한다. 사용 가능한 데이터 없는 실패는 패널 틀 안의 `PanelError`, 다른 시장의 응답 대기는 로딩으로 구분한다. 유료 AI 호출을 다시 시작하는 화면(`AIPanel`·`ArticleAnalysis`)만 `ErrorCard`를 직접 쓴다. / Distinguish retained data, initial errors, pending markets and empty results.
 - 화면 전체의 연결 실패는 셸의 `ConnectionNotice`가 원인과 확인 방법을 **한 번만** 안내한다. `ShellStatusContext`의 `problem`이 있는 동안 `PanelError`는 문구만 남기고 `DataNotice`는 숨는다. / A page-wide failure is explained once by the shell; panels stay quiet meanwhile.
-- 기준 시각은 상태 바에 한 번 표시한다. `AsOfBadge`는 셸의 시각과 10분 넘게 다를 때만 나온다. / The status bar states the as-of; a panel badge appears only when it differs by more than ten minutes.
+- 기준 시각은 상태 바에 한 번 표시한다. `AsOfBadge`는 셸의 시각보다 10분 넘게 오래됐고 자기 갱신 주기(`cycleMs`, `lib/freshness.ts`)도 넘겼을 때만 나온다. 백엔드 TTL을 바꾸면 `freshness.ts`도 바꾼다(테스트가 비교). / The status bar states the as-of; a panel badge appears only past that data's own refresh cycle.
 - `useScopedQuotes('watch')`는 미국·한국 공유 시세 키를 모두 폴링한다. `useSymbolUniverse` 자체에는 폴링을 추가하지 않는다. / Both-market watch polling, passive search.
 - `apiGet(path, signal?)`은 본문 읽기를 포함해 30초 제한을 두고 Query의 취소 신호를 전달한다. `isFetching`은 기존 데이터 갱신 중에도 true다. / Bounded cancellable GETs; initial loading differs from refetching.
 - `MarketPulse`는 시세 표와 같은 시세로 보합 포함 집계를 한다. 전체 시장 통계로 표시하지 않는다. / Breadth covers the tracked universe only.
