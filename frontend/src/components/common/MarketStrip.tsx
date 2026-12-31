@@ -9,19 +9,14 @@
  * neither indices nor indicators (loading or failed) no strip is laid down: the app is neither blocked nor scarred.
  */
 import type { IndexQuote, Indicator } from '../../api/types.ts'
-import { formatClock } from '../../lib/clock.ts'
 import { arrow, changeClass, formatIndicatorValue, formatPct, formatPrice } from '../../lib/format.ts'
+import { indicatorLabel } from '../../lib/labels.ts'
 
 export interface MarketStripProps {
   /** 주요 지수 — 로딩/실패 중에는 빈 배열 / The indices; empty while loading or after a failure */
   indices: IndexQuote[]
   /** 경제 지표 — 로딩/실패 중에는 빈 배열 / The indicators; empty while loading or after a failure */
   indicators: Indicator[]
-  /**
-   * envelope의 `asOf` ISO 문자열 — 우측 기준 시각 칩용. 없거나 파싱 불가면 칩만 빠진다.
-   * The envelope's `asOf` ISO string for the right-side as-of chip; absent or unparseable drops only the chip.
-   */
-  asOf?: string
 }
 
 /** 등락률 셀 — 화살표 + 부호付 퍼센트, 보합은 대시 / The change cell: arrow plus signed percentage; flat is a dash */
@@ -50,7 +45,7 @@ function IndicatorGroup({ indicators }: Pick<MarketStripProps, 'indicators'>) {
       {indicators.map((indicator) => (
         <StripCell
           key={indicator.symbol}
-          name={indicator.name}
+          name={indicatorLabel(indicator)}
           value={formatIndicatorValue(indicator)}
           change={indicator.change}
           pct={indicator.change_pct}
@@ -60,10 +55,8 @@ function IndicatorGroup({ indicators }: Pick<MarketStripProps, 'indicators'>) {
   )
 }
 
-export function MarketStrip({ indices, indicators, asOf }: MarketStripProps) {
+export function MarketStrip({ indices, indicators }: MarketStripProps) {
   if (indices.length === 0 && indicators.length === 0) return null
-
-  const clock = asOf === undefined ? null : formatClock(asOf)
 
   return (
     <div className="market-strip">
@@ -96,11 +89,6 @@ export function MarketStrip({ indices, indicators, asOf }: MarketStripProps) {
             </div>
           </div>
         </div>
-      )}
-      {clock !== null && (
-        <span className="strip-asof" title={`데이터 기준 시각 ${asOf}`}>
-          {clock} 기준
-        </span>
       )}
     </div>
   )

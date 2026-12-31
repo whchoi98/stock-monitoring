@@ -10,11 +10,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useOverview } from '../../api/queries.ts'
 import type { Market } from '../../api/types.ts'
 import { changeClass, formatPct } from '../../lib/format.ts'
+import { sectorLabel } from '../../lib/labels.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { MARKET_LABEL } from '../../lib/markets.ts'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 
 export interface SectorBarsProps {
@@ -31,16 +32,16 @@ export function SectorBars({ market }: SectorBarsProps) {
     void queryClient.invalidateQueries({ queryKey: ['overview'] })
   }
 
-  if (error !== null && data === undefined) return <ErrorCard onRetry={retry} message="섹터 등락을 불러오지 못했습니다" />
-
   const sectors = data?.sectors[market] ?? []
   // 0으로 나누지 않는다 — 전 섹터가 정확히 보합이면 막대는 길이 0이다 / Never divide by zero: an all-flat market yields zero-length bars
   const peak = Math.max(...sectors.map((row) => Math.abs(row.avg_change_pct)), 0)
 
   return (
     <Panel id="sector-heat" eyebrow="SECTOR HEAT" title={`섹터 등락 · ${MARKET_LABEL[market]}`} action={<AsOfBadge asOf={asOf} />}>
-      <DataNotice error={error} onRetry={retry} />
-      {isLoading ? (
+      <DataNotice error={data === undefined ? null : error} onRetry={retry} />
+      {error !== null && data === undefined ? (
+        <PanelError onRetry={retry} message="섹터 등락을 불러오지 못했습니다" />
+      ) : isLoading ? (
         <Spinner />
       ) : sectors.length === 0 ? (
         <p className="empty">섹터 데이터가 없습니다</p>
@@ -48,8 +49,8 @@ export function SectorBars({ market }: SectorBarsProps) {
         <ul className="sector-list">
           {sectors.map((row) => (
             <li className="sector-row" key={row.sector}>
-              <span className="sector-name" title={row.sector}>
-                {row.sector}
+              <span className="sector-name" title={sectorLabel(row.sector)}>
+                {sectorLabel(row.sector)}
               </span>
               <span className="sector-track">
                 <span

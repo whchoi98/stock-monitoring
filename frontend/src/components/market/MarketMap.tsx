@@ -14,12 +14,13 @@ import { Link } from 'react-router-dom'
 import { useQuotes } from '../../api/queries.ts'
 import type { Market, Quote } from '../../api/types.ts'
 import { changeClass, formatMarketCap, formatPct, formatPrice } from '../../lib/format.ts'
+import { sectorLabel } from '../../lib/labels.ts'
 import { HEAT_CAP_PCT, heatPercent, layoutMarketMap, type Rect } from '../../lib/marketMap.ts'
 import { MARKET_LABEL } from '../../lib/markets.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 
 export interface MarketMapProps {
@@ -56,14 +57,14 @@ export function MarketMap({ market }: MarketMapProps) {
     void queryClient.invalidateQueries({ queryKey: ['quotes', market] })
   }
 
-  if (error !== null && data === undefined) return <ErrorCard onRetry={retry} message="시장 지도를 불러오지 못했습니다" />
-
   const picked = data?.find((quote) => quote.symbol === active)
 
   return (
     <Panel id="market-map" eyebrow="MARKET MAP" title={`시장 지도 · ${MARKET_LABEL[market]}`} action={<AsOfBadge asOf={asOf} />}>
-      <DataNotice error={error} onRetry={retry} />
-      {isLoading ? (
+      <DataNotice error={data === undefined ? null : error} onRetry={retry} />
+      {error !== null && data === undefined ? (
+        <PanelError onRetry={retry} message="시장 지도를 불러오지 못했습니다" />
+      ) : isLoading ? (
         <Spinner />
       ) : groups.length === 0 ? (
         <p className="empty">시가총액 데이터가 없습니다</p>
@@ -71,10 +72,10 @@ export function MarketMap({ market }: MarketMapProps) {
         <>
           <div className="map" ref={measure} onPointerLeave={() => setActive(null)}>
             {groups.map((group) => (
-              <div key={group.sector} role="group" aria-label={group.sector}>
+              <div key={group.sector} role="group" aria-label={sectorLabel(group.sector)}>
                 {group.labelled && (
                   <span className="map-sector" aria-hidden="true" style={{ left: group.rect.x, top: group.rect.y, width: group.rect.width }}>
-                    {group.sector}
+                    {sectorLabel(group.sector)}
                   </span>
                 )}
                 {group.tiles.map(({ item: quote, rect }) => (
@@ -103,8 +104,8 @@ export function MarketMap({ market }: MarketMapProps) {
                 <strong>{nameOf(picked)}</strong>
                 <span className={`mono ${changeClass(picked.change_pct)}`}>{formatPct(picked.change_pct)}</span>
                 <span className="mono">{formatPrice(picked.price, picked.currency)}</span>
-                <span className="mono">시총 {formatMarketCap(picked.market_cap, picked.currency)}</span>
-                <span>{picked.sector}</span>
+                <span>시총 {formatMarketCap(picked.market_cap, picked.currency)}</span>
+                <span>{sectorLabel(picked.sector)}</span>
               </p>
             )}
             <span className="map-scale" role="img" aria-label={`색 범례: ${HEAT_CAP_PCT}% 이상 하락은 진한 파랑, 보합은 회색, ${HEAT_CAP_PCT}% 이상 상승은 진한 빨강`}>

@@ -38,3 +38,20 @@ export function formatClock(iso: string): string | null {
 export function formatKstClock(epochMs: number): string {
   return KST_HHMMSS.format(epochMs)
 }
+
+const KST_DATE = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' })
+
+function kstDate(epochMs: number): string {
+  return KST_DATE.format(epochMs).replace('/', '.')
+}
+
+/**
+ * 뉴스 발행 시각과 데이터 기준 시각 — 오늘(KST)이면 시각만, 아니면 날짜까지. 파싱할 수 없으면 null.
+ * News times and data as-of times: the clock alone for today (KST), otherwise with the date; null when unparseable.
+ */
+export function formatDayClock(published: string, now: number): { date: string | null; clock: string } | null {
+  const clock = formatClock(published)
+  if (clock === null) return null
+  const date = kstDate(Date.parse(published))
+  return { date: date === kstDate(now) ? null : date, clock }
+}

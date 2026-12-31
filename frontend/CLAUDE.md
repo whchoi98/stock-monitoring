@@ -15,7 +15,7 @@ Stock monitoring SPA laid out as a terminal workspace (ADR-001), served by the F
 ```bash
 cd frontend
 npm run dev            # dev 서버 (백엔드는 make run으로 :8000)
-npx vitest run         # 테스트 512개 (colocated *.test.tsx / *.test.ts)
+npx vitest run         # 테스트 545개 (colocated *.test.tsx / *.test.ts)
 npm run test:e2e       # production build + 18 Chromium scenarios; fixtures, no AWS/Yahoo calls
 npx oxlint             # 린트
 npx tsc -b             # 타입 체크 (build:deploy는 tsc를 생략한다)
@@ -29,7 +29,9 @@ npm run build:deploy   # vite build --outDir ../backend/static (emptyOutDir — 
 - **테스트는 colocated**: 소스 옆에 `Foo.test.tsx` (vitest + @testing-library/react + jsdom).
 - **테마 / Theme**: `<html data-theme="dark|light">`로만 전환 (다크 기본). 색상은 반드시 `styles/tokens.css`의 CSS 변수 사용 — 하드코딩 금지. canvas(`PriceChart.readStyles`)만 토큰 값을 읽어 넘긴다.
 - **한국 관례 색상**: 상승 = 빨강(`--up`), 하락 = 파랑(`--down`). 서구권 관례(green/red)로 바꾸지 않는다. 액센트는 앰버(`--accent`), `--ok`(초록)는 상태 점 전용.
-- **숫자·심볼·시각은 고정폭**(`--font-mono`, JetBrains Mono latin 서브셋), 본문은 Pretendard. AI 응답 렌더링은 react-markdown + `remark-gfm`(표) — 스타일은 `global.css`의 `.markdown`.
+- **숫자·심볼·시각은 고정폭**(`--font-mono`, JetBrains Mono latin 서브셋), 한국어가 들어가는 문구(버튼·탭·배지·라벨·표 머리)는 Pretendard. 한국어에 고정폭 글꼴을 쓰면 공백만 넓어져 단어 사이가 벌어진다. AI 응답 렌더링은 react-markdown + `remark-gfm`(표) — 스타일은 `global.css`의 `.markdown`.
+- **글자 크기는 `--fs-*` 토큰 7개, 여백·간격은 4px 단위**만 쓴다(1·2px 미세 조정 허용). `src/styles/scale.test.ts`가 CSS 원문을 검사한다. / Seven type tokens and a 4px spacing grid, enforced by a test.
+- **섹터·지표 이름은 화면에서만 한국어**(`lib/labels.ts`). 필터 값·CSV·API·AI 입력은 원래 값을 유지한다. / Korean labels are display-only.
 - **컴포넌트 파일은 컴포넌트만 export** (oxlint `react/only-export-components`) — 상수는 `lib/`로 (예: `lib/markets.ts`).
 - **사용자 상태는 localStorage 스토어로만** (`lib/localStore.ts` → `createLocalStore` + `useLocalStore`): 읽기 실패는 fallback, 쓰기 실패는 세션 메모리. 서버 상태가 아니므로 react-query에 넣지 않는다. 관심·알림은 공유 키 `['quotes', market]`(`useSymbolUniverse(enabled)`)만 읽는다 — 새 폴링을 만들지 말 것.
 - **`attributionLogo`는 보조 패널(RSI/MACD)에서도 끄지 않는다** — 라이선스 가드 테스트가 소스를 검사한다.
@@ -38,7 +40,9 @@ npm run build:deploy   # vite build --outDir ../backend/static (emptyOutDir — 
 ## 품질 개선 계약 / Quality contracts
 - `Dashboard`의 `?market=us|kr&watch=1`은 시장/관심 선택을 보존한다. 검색·섹터·등락·정렬은 스코프 전환 시 초기화하고 밀도만 `quotePreferences`에 저장한다. / URL-backed scope; filters reset by scope, density persists.
 - `quoteFilter.ts`는 결측값을 정렬 방향과 무관하게 마지막에 둔다. `quoteCsv.ts`는 화면 순서·원본 숫자·통화를 보존하고 텍스트 수식 해석을 방어한다. / Null-last sorting and safe displayed-order CSV.
-- `DataNotice`는 **실제로 남아 있는 데이터가 있을 때만** 사용한다. 사용 가능한 데이터 없는 실패는 `ErrorCard`, 다른 시장의 응답 대기는 로딩으로 구분한다. / Distinguish retained data, initial errors, pending markets and empty results.
+- `DataNotice`는 **실제로 남아 있는 데이터가 있을 때만** 사용한다. 사용 가능한 데이터 없는 실패는 패널 틀 안의 `PanelError`, 다른 시장의 응답 대기는 로딩으로 구분한다. 유료 AI 호출을 다시 시작하는 화면(`AIPanel`·`ArticleAnalysis`)만 `ErrorCard`를 직접 쓴다. / Distinguish retained data, initial errors, pending markets and empty results.
+- 화면 전체의 연결 실패는 셸의 `ConnectionNotice`가 원인과 확인 방법을 **한 번만** 안내한다. `ShellStatusContext`의 `problem`이 있는 동안 `PanelError`는 문구만 남기고 `DataNotice`는 숨는다. / A page-wide failure is explained once by the shell; panels stay quiet meanwhile.
+- 기준 시각은 상태 바에 한 번 표시한다. `AsOfBadge`는 셸의 시각과 10분 넘게 다를 때만 나온다. / The status bar states the as-of; a panel badge appears only when it differs by more than ten minutes.
 - `useScopedQuotes('watch')`는 미국·한국 공유 시세 키를 모두 폴링한다. `useSymbolUniverse` 자체에는 폴링을 추가하지 않는다. / Both-market watch polling, passive search.
 - `apiGet(path, signal?)`은 본문 읽기를 포함해 30초 제한을 두고 Query의 취소 신호를 전달한다. `isFetching`은 기존 데이터 갱신 중에도 true다. / Bounded cancellable GETs; initial loading differs from refetching.
 - `MarketPulse`는 시세 표와 같은 시세로 보합 포함 집계를 한다. 전체 시장 통계로 표시하지 않는다. / Breadth covers the tracked universe only.

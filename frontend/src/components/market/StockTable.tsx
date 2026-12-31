@@ -12,6 +12,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { changeClass, formatMarketCap, formatPct, formatPrice, formatVolume } from '../../lib/format.ts'
+import { sectorLabel } from '../../lib/labels.ts'
 import { MARKET_LABEL, type QuoteScope } from '../../lib/markets.ts'
 import { downloadQuoteCsv } from '../../lib/quoteCsv.ts'
 import { filterQuotes, quoteSectors, sortQuotes, type QuoteMovement, type QuoteSort, type QuoteSortKey } from '../../lib/quoteFilter.ts'
@@ -20,8 +21,8 @@ import { useScopedQuotes } from '../../lib/scopedQuotes.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { ChangeText } from '../common/ChangeText.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { ScopeTabs } from '../common/ScopeTabs.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 import { StarButton } from '../common/StarButton.tsx'
@@ -148,8 +149,8 @@ function QuoteWorkbench({ scope, onScopeChange }: StockTableProps) {
           <span>섹터</span>
           <select className="filter-input" value={sector} onChange={(event) => setSector(event.target.value)}>
             <option value="">전체 섹터</option>
-            {sector !== '' && !sectors.includes(sector) && <option value={sector}>{sector} (0종목)</option>}
-            {sectors.map((value) => <option key={value} value={value}>{value}</option>)}
+            {sector !== '' && !sectors.includes(sector) && <option value={sector}>{`${sectorLabel(sector)} (0종목)`}</option>}
+            {sectors.map((value) => <option key={value} value={value}>{sectorLabel(value)}</option>)}
           </select>
         </label>
         <div className="quote-field">
@@ -210,7 +211,7 @@ function QuoteWorkbench({ scope, onScopeChange }: StockTableProps) {
       </div>
       {hasQuotes && <DataNotice error={error} onRetry={retry} />}
       {!hasQuotes && error !== null ? (
-        <ErrorCard onRetry={retry} message={`${titleOf(scope)}를 불러오지 못했습니다`} />
+        <PanelError onRetry={retry} message={`${titleOf(scope)}를 불러오지 못했습니다`} />
       ) : !hasQuotes && isLoading ? (
         <div className="panel-pad">
           <Spinner />

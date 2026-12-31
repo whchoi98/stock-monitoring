@@ -8,12 +8,16 @@
  * The route table lives in `main.tsx`, next to RouterProvider: this file must export components only
  * (oxlint's `react/only-export-components`, which preserves HMR), so the routes are not defined here.
  */
-import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo } from 'react'
 import { Link, NavLink, Outlet, useRouteError } from 'react-router-dom'
 
 import { useOverview } from './api/queries.ts'
 import { observeStickyOffsets } from './lib/stickyOffsets.ts'
+import { connectionProblem, ShellStatusContext, useHeldError } from './lib/connection.ts'
+import { useOnline } from './lib/online.ts'
 import { AlertsWatcher } from './components/common/AlertsWatcher.tsx'
+import { ConnectionNotice } from './components/common/ConnectionNotice.tsx'
 import { MarketStrip } from './components/common/MarketStrip.tsx'
 import { Panel } from './components/common/Panel.tsx'
 import { StatusBar } from './components/common/StatusBar.tsx'
@@ -45,7 +49,11 @@ export default function App() {
    * `asOf`/`marketOpen`은 envelope에서 벗겨진 형제 값이라 `data` 안에 없다 (`queries.ts`의 `unwrap`).
    * `asOf`/`marketOpen` are peeled off the envelope as siblings, so they do not live inside `data`.
    */
-  const { data, asOf, marketOpen, error } = useOverview()
+  const { data, asOf, marketOpen, isFetching = false, error } = useOverview()
+  const queryClient = useQueryClient()
+  const online = useOnline()
+  const failure = useHeldError(error, isFetching)
+  const status = useMemo(() => ({ problem: connectionProblem(failure, online), asOf }), [failure, online, asOf])
 
   // 상단 고정 블록·상태 바의 실측 높이를 CSS 변수로 — 토스트가 줄바꿈된 블록을 덮지 않게 (`lib/stickyOffsets.ts`)
   // Export the sticky blocks' measured heights as CSS variables so toasts never cover a wrapped block (`lib/stickyOffsets.ts`)
@@ -71,12 +79,19 @@ export default function App() {
         <MarketStrip
           indices={data?.indices ?? []}
           indicators={data?.indicators ?? []}
-          asOf={asOf}
         />
       </div>
 
       <main className="term-main" id="main-content" tabIndex={-1}>
-        <Outlet />
+        <ConnectionNotice
+          problem={status.problem}
+          hasData={data !== undefined}
+          retrying={isFetching}
+          onRetry={() => void queryClient.invalidateQueries()}
+        />
+        <ShellStatusContext value={status}>
+          <Outlet />
+        </ShellStatusContext>
       </main>
 
       <StatusBar marketOpen={error !== null ? undefined : marketOpen} asOf={asOf} error={error} />

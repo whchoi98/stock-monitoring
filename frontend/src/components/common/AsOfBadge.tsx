@@ -21,7 +21,9 @@
  * re-renders only this component every 30s. The "no manual setInterval" constraint targets *data
  * polling* ("always via TanStack Query"); a display clock fetches nothing and is out of its scope.
  */
-import { useEffect, useState } from 'react'
+import { use, useEffect, useState } from 'react'
+
+import { ShellStatusContext } from '../../lib/connection.ts'
 
 /** 이 시간 이상 경과하면 뱃지를 노출한다 / Past this age the badge appears */
 const STALE_AFTER_MS = 60_000
@@ -34,6 +36,12 @@ const STALE_AFTER_MS = 60_000
 const TICK_MS = 30_000
 
 const MINUTE_MS = 60_000
+
+/**
+ * 상태 바의 기준 시각과 이만큼까지 차이 나는 데이터는 같은 시각으로 본다 — 휴장 중 갱신 주기(600초)와 같다.
+ * Data this close to the status bar's as-of counts as the same moment: the closed-market refresh interval (600s).
+ */
+const SAME_TIME_MS = 10 * MINUTE_MS
 
 export interface AsOfBadgeProps {
   /**
@@ -48,6 +56,7 @@ export function AsOfBadge({ asOf }: AsOfBadgeProps) {
   // Only a re-render is needed, not a value: the age is computed from Date.now() at render time so it
   // can never lag behind.
   const [, setTick] = useState(0)
+  const { asOf: shellAsOf } = use(ShellStatusContext)
 
   useEffect(() => {
     // asOf가 없으면 계산할 나이도 없다 — 값이 도착하면 이 이펙트가 다시 돌며 클럭을 시작한다.
@@ -68,6 +77,8 @@ export function AsOfBadge({ asOf }: AsOfBadgeProps) {
   const age = Date.now() - at
   if (age < STALE_AFTER_MS) return null
 
+  // 상태 바가 이미 말한 시각을 패널마다 되풀이하지 않는다 / Do not repeat on every panel what the status bar already says
+  if (shellAsOf !== undefined && Date.parse(shellAsOf) - at <= SAME_TIME_MS) return null
   const minutes = Math.floor(age / MINUTE_MS)
   const elapsed = minutes >= 1440
     ? `${Math.floor(minutes / 1440)}일`

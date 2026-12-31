@@ -11,9 +11,9 @@ import { useNews } from '../../api/queries.ts'
 import { filterNews, NEWS_LANGUAGE_LABEL, type NewsLanguageFilter } from '../../lib/newsFilter.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { NewsList } from '../common/NewsList.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 
 const LANGUAGES: NewsLanguageFilter[] = ['all', 'ko', 'en']
@@ -33,8 +33,6 @@ export function NewsFeed() {
   const shown = useMemo(() => filterNews(items, { language, query }), [items, language, query])
   const filtering = language !== 'all' || query.trim() !== ''
 
-  if (error !== null && data === undefined) return <ErrorCard onRetry={retry} message="뉴스를 불러오지 못했습니다" />
-
   return (
     <Panel
       id="news-wire"
@@ -50,7 +48,9 @@ export function NewsFeed() {
       }
       flush
     >
-      <div className="news-tools" role="search" aria-label="시장 뉴스 필터">
+      {/* 거를 뉴스를 받지 못했으면 필터도 두지 않는다 / No filters when there was nothing to filter */}
+      {(error === null || data !== undefined) && (
+        <div className="news-tools" role="search" aria-label="시장 뉴스 필터">
           <div className="tabs" role="group" aria-label="뉴스 필터">
             {LANGUAGES.map((value) => (
               <button
@@ -72,12 +72,15 @@ export function NewsFeed() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-        {filtering && (
-          <button type="button" className="btn" aria-label="뉴스 필터 초기화" onClick={() => { setLanguage('all'); setQuery('') }}>초기화</button>
-        )}
-      </div>
-      <DataNotice error={error} onRetry={retry} />
-      {isLoading ? (
+          {filtering && (
+            <button type="button" className="btn" aria-label="뉴스 필터 초기화" onClick={() => { setLanguage('all'); setQuery('') }}>초기화</button>
+          )}
+        </div>
+      )}
+      <DataNotice error={data === undefined ? null : error} onRetry={retry} />
+      {error !== null && data === undefined ? (
+        <PanelError onRetry={retry} message="뉴스를 불러오지 못했습니다" />
+      ) : isLoading ? (
         <div className="panel-pad">
           <Spinner />
         </div>

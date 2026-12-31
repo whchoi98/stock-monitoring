@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { formatClock, formatKstClock } from './clock.ts'
+import { formatClock, formatKstClock, formatDayClock } from './clock.ts'
 
 describe('formatClock', () => {
   it('HH:MM 형식이다 / is HH:MM', () => {
@@ -28,5 +28,22 @@ describe('formatKstClock', () => {
 
   it('서울 자정도 00시로 낸다 / renders Seoul midnight as 00 too', () => {
     expect(formatKstClock(Date.parse('2026-09-06T15:00:05Z'))).toBe('00:00:05')
+  })
+})
+
+describe('formatDayClock', () => {
+  const now = Date.parse('2026-08-03T01:00:00Z') // 8월 3일 10:00 KST
+
+  it('KST로 오늘이면 시각만 준다 / today in KST gives the clock alone', () => {
+    // UTC로는 전날이지만 KST로는 같은 날이다 / The day before in UTC, the same day in KST
+    expect(formatDayClock('2026-08-02T15:30:00Z', now)).toEqual({ date: null, clock: '00:30' })
+  })
+
+  it('지난 날이면 날짜를 함께 준다 / an earlier day carries its date', () => {
+    expect(formatDayClock('2026-08-02T14:30:00Z', now)).toEqual({ date: '8.2', clock: '23:30' })
+  })
+
+  it('읽을 수 없는 시각은 null / an unparseable time is null', () => {
+    expect(formatDayClock('어제', now)).toBeNull()
   })
 })

@@ -196,7 +196,7 @@ In steady state the scheduler keeps the pre-warmed keys fresh, so a viewer reque
 
 - **Verified deployment (v0.2.0, 2026-12-27):** existing `StockMonitoringStack`, task revision 16, one healthy app task; Router 7.18.8, 1,039 automated tests, 4 moderate npm audit findings in the build tools, and live API and header checks. [Deployment record](deployments/2026-12-27-v0.2.0.md).
 - **Build boundary:** generated frontend output, browser reports, fixtures, screenshots and local artifacts are excluded from the Docker context. Deploy the reviewed cloud assembly to preserve the validated image inputs.
-- **CI:** backend pytest plus frontend strict type checks, lint, Vitest and 20 Chromium scenarios; browser artifacts retained for seven days.
+- **CI:** backend pytest plus frontend strict type checks, lint, Vitest and 24 Chromium scenarios; browser artifacts retained for seven days.
 
 - Deployment: `cd infra && .venv/bin/cdk deploy --require-approval never` (~4 min), then `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` — the step-by-step walkthrough lives in [docs/onboarding.md](onboarding.md).
 - Incident response: start from `GET /api/health` (source status + cache age) and the two CloudWatch alarms. The only incident runbook written so far is [docs/runbooks/quotes-cache-poisoning.md](runbooks/quotes-cache-poisoning.md) (blank stock table = a fresh empty quotes cache entry).
@@ -395,7 +395,7 @@ flowchart LR
 
 - **배포 검증(v0.2.0, 2026-12-27):** 기존 `StockMonitoringStack`, 태스크 리비전 16, 정상 상태의 앱 태스크 1개. Router 7.18.8, 자동 테스트 1,039개, npm audit는 빌드 도구의 moderate 4건이며 운영 API와 응답 헤더를 확인했다. [배포 기록](deployments/2026-12-27-v0.2.0.md) 참조.
 - **빌드 경계:** 프런트 산출물·브라우저 보고서·fixture·캡처·로컬 검증 파일은 Docker 컨텍스트에서 제외한다. 검토한 cloud assembly를 배포해 검증 입력을 유지한다.
-- **CI:** 백엔드 pytest와 프런트 strict 타입 검사·린트·Vitest·Chromium 20개 시나리오를 실행하고 브라우저 결과물을 7일간 보관한다.
+- **CI:** 백엔드 pytest와 프런트 strict 타입 검사·린트·Vitest·Chromium 24개 시나리오를 실행하고 브라우저 결과물을 7일간 보관한다.
 
 - 배포: `cd infra && .venv/bin/cdk deploy --require-approval never` (~4분) 후 `bash scripts/smoke.sh <CloudFrontURL> <AlbDNS>` — 단계별 절차는 [docs/onboarding.md](onboarding.md)에 있다.
 - 장애 대응: `GET /api/health`(소스 상태 + 캐시 age)와 CloudWatch 알람 2종에서 시작한다. 현재까지 작성된 장애 런북은 [docs/runbooks/quotes-cache-poisoning.md](runbooks/quotes-cache-poisoning.md)(빈 종목 테이블 = 신선한 빈 시세 캐시 항목) 하나뿐이다.

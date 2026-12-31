@@ -49,7 +49,7 @@ export default function StockDetail() {
 
 function StockDetailBody({ symbol }: { symbol: string }) {
   // 통화와 시장만 쓴다 — 로딩/실패 표시는 각 위젯이 스스로 한다 / Only the currency and market are read; each widget shows its own state
-  const { data } = useStock(symbol)
+  const { data, error } = useStock(symbol)
 
   // 차트 기준선 — 전일종가·52주 고/저. 세 숫자가 같으면 같은 객체를 넘겨 차트가 선을 다시 그리지 않게 한다.
   // Chart levels: previous close and 52-week high/low, memoised so the chart redraws its lines only when a number changes.
@@ -62,16 +62,20 @@ function StockDetailBody({ symbol }: { symbol: string }) {
     [hasDetail, prevClose, week52High, week52Low],
   )
 
+  // 상세가 실패해도 워치리스트는 쓸 수 있어야 한다 — 이때만 심볼의 접미사로 시장을 정한다
+  // The watchlist stays usable when the detail fails; only then does the symbol suffix decide the market
+  const market = data?.market ?? (error === null ? undefined : /\.K[SQ]$/i.test(symbol) ? 'kr' : 'us')
+
   return (
     <div className="ws ws-stock">
       <aside className="ws-rail" aria-label="워치리스트">
-        {data === undefined ? (
+        {market === undefined ? (
           <Panel eyebrow="WATCHLIST">
             <Spinner />
           </Panel>
         ) : (
           // 시장이 바뀌는 심볼 전환(US→KR)에는 레일을 다시 마운트해 초기 시장을 갱신한다 / A cross-market switch remounts the rail so its initial market follows
-          <Watchlist key={data.market} initialMarket={data.market} selected={symbol} />
+          <Watchlist key={market} initialMarket={market} selected={symbol} />
         )}
       </aside>
 

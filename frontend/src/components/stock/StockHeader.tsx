@@ -13,13 +13,14 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { useStock } from '../../api/queries.ts'
 import { formatPrice, formatVolume, type Currency } from '../../lib/format.ts'
+import { sectorLabel } from '../../lib/labels.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { ChangeText } from '../common/ChangeText.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { MarketStatus } from '../common/MarketStatus.tsx'
 import { MARKET_LABEL } from '../../lib/markets.ts'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 import { StarButton } from '../common/StarButton.tsx'
 import { Stat } from '../common/Stat.tsx'
@@ -50,14 +51,14 @@ export function StockHeader({ symbol }: StockHeaderProps) {
     void queryClient.invalidateQueries({ queryKey: ['stock', symbol] })
   }
 
-  if (error !== null && data === undefined) {
-    return <ErrorCard onRetry={retry} message={`${symbol} 정보를 불러오지 못했습니다`} />
-  }
-
   if (isLoading || data === undefined) {
     return (
       <Panel eyebrow="QUOTE" title={symbol}>
-        <Spinner />
+        {error !== null && data === undefined ? (
+          <PanelError onRetry={retry} message={`${symbol} 정보를 불러오지 못했습니다`} />
+        ) : (
+          <Spinner />
+        )}
       </Panel>
     )
   }
@@ -70,10 +71,9 @@ export function StockHeader({ symbol }: StockHeaderProps) {
           <div className="qh-symbol-row">
             <span className="qh-symbol">{data.symbol}</span>
             <StarButton symbol={data.symbol} />
-            <span className="badge badge-accent">{data.market.toUpperCase()}</span>
             <span className="badge">{MARKET_LABEL[data.market]}</span>
             <MarketStatus market={data.market} marketOpen={error === null ? marketOpen : undefined} />
-            {data.sector !== '' && <span className="badge">{data.sector}</span>}
+            {data.sector !== '' && <span className="badge">{sectorLabel(data.sector)}</span>}
           </div>
           <h1 className="qh-name">
             {data.name_ko?.trim() || data.name}

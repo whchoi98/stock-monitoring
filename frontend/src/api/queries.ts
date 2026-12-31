@@ -47,6 +47,16 @@ export interface QueryResult<T> {
   error: Error | null
 }
 
+/**
+ * 첫 응답을 기다리는 중인지 — 오프라인으로 멈춘(paused) 조회도 포함한다. react-query의 `isLoading`은 이때 false라서
+ * 화면이 "데이터가 없습니다"라고 잘못 말하게 된다.
+ * Whether the first response is still awaited, including a query paused offline. react-query's own `isLoading` is false
+ * there, which made panels claim there was no data.
+ */
+function isAwaiting(query: { isPending: boolean; fetchStatus: 'fetching' | 'paused' | 'idle' }): boolean {
+  return query.isPending && query.fetchStatus !== 'idle'
+}
+
 /** envelope을 평평하게 펼친다 / Flatten the envelope */
 function unwrap<T>(
   envelope: Envelope<T> | undefined,
@@ -75,7 +85,7 @@ function useEnvelopeQuery<T>(
     queryFn: ({ signal }) => apiGet<T>(path, signal),
     refetchInterval,
   })
-  return unwrap(query.data, query.isLoading, query.error, query.isFetching)
+  return unwrap(query.data, isAwaiting(query), query.error, query.isFetching)
 }
 
 // ---------------------------------------------------------------------------
@@ -103,7 +113,7 @@ function quotesQuery(market: Market) {
 /** 한 시장의 시세 테이블 / One market's quote table */
 export function useQuotes(market: Market, options: { enabled?: boolean } = {}): QueryResult<Quote[]> {
   const query = useQuery({ ...quotesQuery(market), enabled: options.enabled, refetchInterval: QUOTE_POLL_MS })
-  return unwrap(query.data, query.isLoading, query.error, query.isFetching)
+  return unwrap(query.data, isAwaiting(query), query.error, query.isFetching)
 }
 
 /** 검색용 종목 유니버스 (US + KR) / The symbol universe for search (US plus KR) */
@@ -133,7 +143,7 @@ export function useSymbolUniverse(enabled: boolean): SymbolUniverse {
   const quotes = useMemo(() => [...(usData ?? []), ...(krData ?? [])], [usData, krData])
   return {
     quotes,
-    isLoading: quotes.length === 0 && (us.isLoading || kr.isLoading),
+    isLoading: quotes.length === 0 && (isAwaiting(us) || isAwaiting(kr)),
     isFetching: us.isFetching || kr.isFetching,
     error: us.error ?? kr.error,
   }

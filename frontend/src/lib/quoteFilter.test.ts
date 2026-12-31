@@ -152,5 +152,8 @@ describe('quoteSectors', () => {
       quote('E', { sector: '  ' }),
     ]
     expect(quoteSectors(source)).toEqual(['Tech 2', 'Tech 10'])
+    // 목록은 화면에 보이는 한국어 이름 순서다: 금융, 자동차 / Ordered by the Korean names on screen
+    const listed = ['Auto', 'Financial'].map((sector) => quote(sector, { sector }))
+    expect(quoteSectors(listed)).toEqual(['Financial', 'Auto'])
   })
 })

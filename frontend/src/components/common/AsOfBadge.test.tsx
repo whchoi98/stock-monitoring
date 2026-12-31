@@ -5,6 +5,7 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ShellStatusContext } from '../../lib/connection.ts'
 import { AsOfBadge } from './AsOfBadge.tsx'
 
 const NOW = new Date('2026-08-02T09:00:00.000Z')
@@ -114,5 +115,18 @@ describe('AsOfBadge', () => {
     freezeClock()
     render(<AsOfBadge asOf={undefined} />)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('상태 바의 기준 시각과 같은 데이터는 뱃지를 되풀이하지 않는다 / data as old as the status bar shows no badge', () => {
+    freezeClock()
+    const shell = { problem: null, asOf: secondsAgo(20 * 60) }
+    const { container, rerender } = render(
+      <ShellStatusContext value={shell}><AsOfBadge asOf={secondsAgo(25 * 60)} /></ShellStatusContext>,
+    )
+    expect(container.innerHTML).toBe('')
+
+    // 상태 바보다 10분 넘게 오래된 패널은 자기 시각을 보인다 / A panel over ten minutes older says so
+    rerender(<ShellStatusContext value={shell}><AsOfBadge asOf={secondsAgo(31 * 60)} /></ShellStatusContext>)
+    expect(container.textContent).toBe('31분 전 기준')
   })
 })

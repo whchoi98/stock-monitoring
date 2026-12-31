@@ -15,16 +15,14 @@ import { Link } from 'react-router-dom'
 
 import type { NewsItem } from '../../api/types.ts'
 import { articleHref, isAnalyzable, RUN_ANALYSIS } from '../../lib/articleLink.ts'
-import { formatClock } from '../../lib/clock.ts'
-import { formatPublished } from '../../lib/format.ts'
+import { formatDayClock } from '../../lib/clock.ts'
 
 export interface NewsListProps {
   items: NewsItem[]
 }
 
 function NewsRow({ item }: { item: NewsItem }) {
-  const published = formatPublished(item.published)
-  const clock = formatClock(item.published)
+  const time = formatDayClock(item.published, Date.now())
   const analyzable = isAnalyzable(item)
 
   /*
@@ -34,12 +32,18 @@ function NewsRow({ item }: { item: NewsItem }) {
   const body = (
     <>
       {/* 시각 열 — 파싱 불가면 빈 칸을 남겨 열을 맞춘다 / The time column; unparseable leaves the cell empty to keep alignment */}
-      <span className="news-time">{clock ?? ''}</span>
+      <span className="news-time">
+        {time !== null && (
+          <>
+            {time.date !== null && <span className="news-date">{time.date} </span>}
+            {time.clock}
+          </>
+        )}
+      </span>
       <span className="news-body">
         <span className="news-title">{item.title}</span>
         <span className="news-meta">
           {item.source}
-          {published !== null && ` · ${published}`}
           {/* 분석 화면이 아니라 외부로 나간다는 표식 / The marker for leaving the app instead of analysing */}
           {!analyzable && ' · 원문 보기'}
         </span>

@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { useSymbolUniverse } from '../../api/queries.ts'
 import type { Quote } from '../../api/types.ts'
+import { MARKET_LABEL } from '../../lib/markets.ts'
 import { searchSymbols } from '../../lib/search.ts'
 
 /** 이미 글을 치는 중인 대상 — 그 안에서 `/`는 검색 단축키가 아니다 / A target already taking text; `/` there is not our shortcut */
@@ -167,7 +168,7 @@ export function SymbolSearch() {
                     quote.name
                   )}
                 </span>
-                <span className="search-market badge">{quote.market.toUpperCase()}</span>
+                <span className="search-market badge">{MARKET_LABEL[quote.market]}</span>
               </li>
             ))}
           </ul>

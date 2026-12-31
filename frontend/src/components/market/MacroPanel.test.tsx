@@ -42,7 +42,7 @@ beforeEach(() => {
 describe('MacroPanel', () => {
   it('|등락률| 내림차순으로 정렬하고 단위를 붙인다 / sorts by |change| descending and attaches units', () => {
     const { rows } = renderPanel()
-    expect(rows().map((r) => r.querySelector('.macro-name')?.textContent)).toEqual(['US 10Y', 'WTI Oil', 'USD/KRW'])
+    expect(rows().map((r) => r.querySelector('.macro-name')?.textContent)).toEqual(['미 국채 10년', 'WTI 원유', '원/달러'])
     expect(screen.getByText('4.25%')).toBeTruthy()
     expect(screen.getByText('$78.50')).toBeTruthy()
     expect(screen.getByText('1,351.10W')).toBeTruthy()

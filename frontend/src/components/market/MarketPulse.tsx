@@ -13,9 +13,9 @@ import { MARKET_LABEL } from '../../lib/markets.ts'
 import { summarizeQuotes } from '../../lib/marketSummary.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { MarketStatus } from '../common/MarketStatus.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 
 const LEADERS = [
@@ -41,7 +41,7 @@ export function MarketPulse({ market }: { market: Market }) {
       action={<><MarketStatus market={market} marketOpen={error === null ? marketOpen : undefined} /><AsOfBadge asOf={asOf} /></>}
     >
       {error !== null && data === undefined ? (
-        <ErrorCard onRetry={retry} message="시장 요약을 불러오지 못했습니다" />
+        <PanelError onRetry={retry} message="시장 요약을 불러오지 못했습니다" />
       ) : isLoading ? (
         <Spinner />
       ) : summary.total === 0 ? (

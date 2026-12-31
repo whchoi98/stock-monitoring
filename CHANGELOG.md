@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restore `stock-monitoring.whchoi.net`. The v0.2.0 deployment erased the alias and certificate that had been attached in the CloudFront console, so the domain failed with a certificate error from 2026-12-27. Both now live in the CDK stack, and the smoke test runs against this domain
 - Bring back gold, silver, copper and WTI: from 2026-12-30 Yahoo answered the 5-day window of commodity futures with no rows. Indicators now ask for one month first and try the other window once when a symbol comes back empty
 - Pin pandas to the tested 3.0.5. The image had been installing 3.1, whose deprecation warnings from yfinance grew the application log from about 10,000 to 200,000 lines a day
+- Explain a lost connection once, with its cause and what to check, instead of the same error box in every panel. Panels keep their frame and width, and the stock screen keeps its watchlist
+- Align the phone quote header: the price shares the name's left edge, no empty statistics cell remains, and the ⌘K hint is hidden on touch devices
+- Keep return figures inside their cells, right-align number headings with their columns, and fit all five indices from 1024px up
+
+### Changed
+- Show sector and indicator names in Korean; filters, CSV and AI input keep the original values
+- Set Korean wording in Pretendard throughout, and reduce 18 font sizes to seven tokens and spacing to a 4px grid, both checked by a test
+- State the as-of time once in the status bar and the time once per news item; a panel shows its own time only when it differs by more than ten minutes
 
 ## [0.2.0] - 2026-12-27
 
@@ -133,6 +141,14 @@ First production release.
 - `stock-monitoring.whchoi.net` 접속 복구. v0.2.0 배포가 CloudFront 콘솔에서 연결했던 별칭과 인증서를 지워 2026-12-27부터 인증서 오류로 접속되지 않았다. 이제 둘 다 CDK 스택에서 관리하고 스모크 테스트도 이 도메인으로 실행한다
 - 금, 은, 구리, WTI 지표를 복구했습니다. 2026-12-30부터 Yahoo가 원자재 선물의 5일 조회에 빈 결과를 줬습니다. 지표는 이제 1개월을 먼저 조회하고 빈 심볼만 다른 기간으로 한 번 더 조회합니다
 - pandas를 테스트한 버전인 3.0.5로 고정했습니다. 이미지에 3.1이 설치되면서 yfinance의 사용 중단 예고 경고가 쌓여 앱 로그가 하루 약 1만 줄에서 20만 줄로 늘었습니다
+- 연결이 끊기면 패널마다 같은 오류 상자를 보이던 것을 원인과 확인 방법을 담은 안내 하나로 바꿨다. 패널은 틀과 폭을 유지하고 종목 화면은 워치리스트를 유지한다
+- 휴대폰 종목 헤더를 정렬했다. 가격은 종목명과 같은 왼쪽 선에 있고 통계의 빈칸이 없으며 터치 기기에서는 ⌘K 표시를 숨긴다
+- 기간수익률 숫자가 칸을 벗어나지 않게 하고 숫자 열의 머리글을 오른쪽에 맞췄다. 1024px부터 다섯 지수가 모두 보인다
+
+### Changed
+- 섹터와 지표 이름을 한국어로 표시한다. 필터, CSV, AI 입력은 원래 값을 유지한다
+- 한국어 문구의 글꼴을 Pretendard로 통일했다. 글자 크기 18종을 토큰 7개로, 간격을 4px 단위로 정리하고 테스트로 검사한다
+- 기준 시각은 상태 바에, 기사 시각은 기사마다 한 번만 표시한다. 패널은 10분 넘게 차이 날 때만 자기 시각을 보인다
 
 ## [0.2.0] - 2026-12-27
 

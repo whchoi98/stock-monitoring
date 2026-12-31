@@ -182,8 +182,8 @@ test('skip link, command search and IME confirmation work from a non-Korean time
   await search.evaluate(input => input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })))
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/stocks\/005930\.KS$/)
-  // Fixture overview is 01:53 UTC: the strip must agree with the KST clock even in New York.
-  await expect(page.locator('.strip-asof')).toContainText('10:53')
+  // Fixture overview is 01:53 UTC: the status bar must agree with the KST clock even in New York.
+  await expect(page.locator('.statusbar')).toContainText('10:53')
 })
 
 test('chart periods, data view and AI streaming remain functional', async ({ page }) => {
@@ -300,6 +300,73 @@ test('stock and article workflows fit a phone in both themes', async ({ page }, 
   await expect(page.getByRole('textbox', { name: '기사 주소' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.screenshot({ path: testInfo.outputPath('article-mobile-light.png'), fullPage: true })
+})
+
+test('a dead connection is explained once and leaves every panel in place', async ({ page }) => {
+  states.get(page)!.unreachable = true
+  await page.goto('/')
+  const notice = page.locator('.connection-notice')
+  await expect(notice).toContainText('서버에 연결하지 못했습니다')
+  await expect(notice.getByRole('link', { name: '서버 상태 확인' })).toHaveAttribute('href', '/api/health')
+  // 같은 원인을 패널마다 되풀이하지 않는다 / The cause is not repeated in each panel
+  await expect(page.locator('.error-card')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(1)
+  // 실패해도 뉴스 패널은 자기 열을 채운다 / The failed news panel still fills its column
+  const [panel, column] = await page.locator('.area-news').evaluate(area => [area.firstElementChild!, area].map(element => element.getBoundingClientRect().width))
+  expect(panel).toBeCloseTo(column, 0)
+
+  states.get(page)!.unreachable = false
+  await notice.getByRole('button', { name: '다시 시도' }).click()
+  await expect(page.locator('.stock-table tbody tr')).toHaveCount(100)
+  await expect(page.locator('.news-item').first()).toBeVisible()
+  await expect(notice).toHaveCount(0)
+})
+
+test('the phone quote header aligns, fills its cells and hides keyboard hints', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/stocks/005930.KS')
+  await expect(page.locator('.qh-price')).toBeVisible()
+  await expect(page.locator('.search-kbd')).toBeHidden()
+  const header = await page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const cells = [...document.querySelectorAll('.qh-stats > *')].map(cell => cell.getBoundingClientRect())
+    const lastRow = cells.filter(cell => cell.top === cells.at(-1)!.top)
+    return { price: box('.qh-price').left, name: box('.qh-name').left, right: box('.qh-stats').right, lastRight: lastRow.at(-1)!.right }
+  })
+  expect(Math.abs(header.price - header.name)).toBeLessThan(2)
+  expect(header.right - header.lastRight).toBeLessThan(3)
+  // 탭 글자는 칸 가운데, 수익률은 칸 안에 / Tab labels sit centred and returns stay inside their cells
+  await page.goto('/')
+  const offCentre = await page.locator('.workspace-controls .tab').evaluateAll(tabs => tabs.map(tab => {
+    const range = document.createRange()
+    range.selectNodeContents(tab)
+    const text = range.getBoundingClientRect()
+    const box = tab.getBoundingClientRect()
+    return Math.abs((text.left + text.right) / 2 - (box.left + box.right) / 2)
+  }))
+  expect(Math.max(...offCentre)).toBeLessThan(2)
+})
+
+test('all five indices are readable at tablet and laptop widths', async ({ page }) => {
+  await page.goto('/')
+  const strip = page.locator('.strip-indices')
+  await expect(strip.locator('.strip-cell')).toHaveCount(5)
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await strip.evaluate(element => element.scrollWidth - element.clientWidth), `${width}px`).toBeLessThanOrEqual(0)
+  }
+})
+
+test('return figures keep a margin inside their cells', async ({ page }) => {
+  await page.goto('/stocks/005930.KS')
+  await expect(page.getByRole('region', { name: '기간수익률' }).locator('.stat-value').first()).toBeVisible()
+  const margins = await page.getByRole('region', { name: '기간수익률' }).locator('.stat').evaluateAll(cells => cells.map(cell => {
+    const range = document.createRange()
+    range.selectNodeContents(cell.querySelector('.stat-value')!)
+    return cell.getBoundingClientRect().right - range.getBoundingClientRect().right
+  }))
+  expect(margins).toHaveLength(4)
+  expect(Math.min(...margins)).toBeGreaterThanOrEqual(8)
 })
 
 test('panel preferences, news filters and themes survive reload', async ({ page }) => {

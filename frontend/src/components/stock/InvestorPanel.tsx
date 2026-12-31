@@ -15,8 +15,8 @@ import type { InvestorRow } from '../../api/types.ts'
 import { changeClass, formatVolume } from '../../lib/format.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { SimulatedBadge } from '../common/SimulatedBadge.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 
@@ -41,8 +41,6 @@ export function InvestorPanel({ symbol }: InvestorPanelProps) {
     void queryClient.invalidateQueries({ queryKey: ['investors', symbol] })
   }
 
-  if (error !== null && data === undefined) return <ErrorCard onRetry={retry} message="수급을 불러오지 못했습니다" />
-
   const rows = data?.rows ?? []
   // 표는 최근 날짜가 위로 (백엔드는 오래된 날짜부터 준다). 막대는 그 첫 행 = 최근일 / Newest first; the bars read the first row
   const recent = [...rows].reverse()
@@ -65,8 +63,10 @@ export function InvestorPanel({ symbol }: InvestorPanelProps) {
         </>
       }
     >
-      <DataNotice error={error} onRetry={retry} />
-      {isLoading ? (
+      <DataNotice error={data === undefined ? null : error} onRetry={retry} />
+      {error !== null && data === undefined ? (
+        <PanelError onRetry={retry} message="수급을 불러오지 못했습니다" />
+      ) : isLoading ? (
         <Spinner />
       ) : latest === undefined ? (
         <p className="empty">수급 데이터가 없습니다</p>

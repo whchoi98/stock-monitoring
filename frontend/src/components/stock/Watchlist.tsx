@@ -19,8 +19,8 @@ import { type QuoteScope, SCOPE_LABEL } from '../../lib/markets.ts'
 import { useScopedQuotes } from '../../lib/scopedQuotes.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { ScopeTabs } from '../common/ScopeTabs.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 import { StarButton } from '../common/StarButton.tsx'
@@ -74,7 +74,7 @@ export function Watchlist({ initialMarket, selected }: WatchlistProps) {
     >
       <DataNotice error={hasRows ? error : null} onRetry={retry} />
       {error !== null && !hasRows ? (
-        <ErrorCard onRetry={retry} message={`${SCOPE_LABEL[scope]} 종목을 불러오지 못했습니다`} />
+        <PanelError onRetry={retry} message={`${SCOPE_LABEL[scope]} 종목을 불러오지 못했습니다`} />
       ) : isLoading ? (
         <div className="panel-pad">
           <Spinner />

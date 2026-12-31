@@ -17,7 +17,7 @@
  * and stores, stubbing only its fetch boundary. The streaming hook is real too: its state retention is under test.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -196,6 +196,17 @@ describe('StockDetail', () => {
 
     expect(screen.getByText('종목을 지정해 주세요')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'AI 분석' })).toBeNull()
+  })
+})
+
+describe('StockDetail failures', () => {
+  it('종목 조회가 실패해도 워치리스트는 계속 돌기만 하지 않는다 / a failed detail does not leave the watchlist spinning', () => {
+    vi.mocked(useStock).mockReturnValue({ ...LOADING, isLoading: false, error: new Error('down') })
+    renderDetail('005930.KS')
+
+    const rail = screen.getByRole('complementary', { name: '워치리스트' })
+    // 시장은 심볼의 접미사로 정한다 / The market comes from the symbol suffix
+    expect(within(rail).getByRole('button', { name: '한국' }).getAttribute('aria-pressed')).toBe('true')
   })
 })
 

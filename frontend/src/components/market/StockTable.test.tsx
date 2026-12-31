@@ -524,7 +524,7 @@ describe('StockTable', () => {
     rerenderScope('kr')
 
     const sector = screen.getByRole('combobox', { name: '섹터' }) as HTMLSelectElement
-    expect(sector.selectedOptions[0]?.textContent).toContain('Semiconductor')
+    expect(sector.selectedOptions[0]?.textContent).toBe('반도체 (0종목)')
     expect(bodyRows()).toHaveLength(0)
     expect(screen.getByText(/조건에 맞는 종목이 없습니다/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '시세 보기 초기화' }))

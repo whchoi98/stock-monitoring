@@ -1,8 +1,14 @@
-/** 백그라운드 갱신 실패는 기존 데이터 옆에 표시한다.
- * A refresh failure is visible alongside the last successful data.
+/**
+ * 백그라운드 갱신 실패는 기존 데이터 옆에 표시한다. 셸이 연결 문제를 안내하는 동안에는 되풀이하지 않는다.
+ * A refresh failure is visible alongside the last successful data, but not repeated while the shell explains a connection problem.
  */
+import { use } from 'react'
+
+import { ShellStatusContext } from '../../lib/connection.ts'
+
 export function DataNotice({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
-  if (error === null) return null
+  const { problem } = use(ShellStatusContext)
+  if (error === null || problem !== null) return null
   return (
     <div className="data-notice" role="status" aria-label="데이터 갱신 안내">
       <span className="data-notice-mark" aria-hidden="true">!</span>

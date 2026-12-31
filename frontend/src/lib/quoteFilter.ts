@@ -3,6 +3,7 @@
  * Quote filtering and sorting derive visible rows without mutating the query cache.
  */
 import type { Quote } from '../api/types.ts'
+import { sectorLabel } from './labels.ts'
 import { searchSymbols } from './search.ts'
 
 export type QuoteMovement = 'all' | 'up' | 'down' | 'flat'
@@ -66,5 +67,6 @@ export function sortQuotes(quotes: readonly Quote[], sort: QuoteSort | null): Qu
 
 export function quoteSectors(quotes: readonly Quote[]): string[] {
   return [...new Set(quotes.map((quote) => quote.sector).filter((sector) => sector.trim() !== ''))]
-    .sort(textOrder.compare)
+    // 값은 원본 그대로, 순서만 화면에 보이는 이름을 따른다 / Values stay raw; only the order follows the names on screen
+    .sort((a, b) => textOrder.compare(sectorLabel(a), sectorLabel(b)))
 }

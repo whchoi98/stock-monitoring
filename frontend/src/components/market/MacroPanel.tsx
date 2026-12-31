@@ -10,10 +10,11 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { useOverview } from '../../api/queries.ts'
 import { changeClass, formatIndicatorValue, formatPct } from '../../lib/format.ts'
+import { indicatorLabel } from '../../lib/labels.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 
 export function MacroPanel() {
@@ -25,8 +26,6 @@ export function MacroPanel() {
     void queryClient.invalidateQueries({ queryKey: ['overview'] })
   }
 
-  if (error !== null && data === undefined) return <ErrorCard onRetry={retry} message="경제 지표를 불러오지 못했습니다" />
-
   // 원본 배열은 쿼리 캐시의 것이므로 복사해서 정렬한다 / The array belongs to the query cache, so sort a copy
   const rows = [...(data?.indicators ?? [])].sort(
     (a, b) => Math.abs(b.change_pct) - Math.abs(a.change_pct),
@@ -36,8 +35,10 @@ export function MacroPanel() {
 
   return (
     <Panel id="macro" eyebrow="MACRO" title="경제 지표" action={<AsOfBadge asOf={asOf} />}>
-      <DataNotice error={error} onRetry={retry} />
-      {isLoading ? (
+      <DataNotice error={data === undefined ? null : error} onRetry={retry} />
+      {error !== null && data === undefined ? (
+        <PanelError onRetry={retry} message="경제 지표를 불러오지 못했습니다" />
+      ) : isLoading ? (
         <Spinner />
       ) : rows.length === 0 ? (
         <p className="empty">경제 지표 데이터가 없습니다</p>
@@ -48,7 +49,7 @@ export function MacroPanel() {
             return (
               <li className="macro-row" key={row.symbol}>
                 <span className="macro-name" title={row.symbol}>
-                  {row.name}
+                  {indicatorLabel(row)}
                 </span>
                 <span className="macro-value">{formatIndicatorValue(row)}</span>
                 <span className="sector-track">

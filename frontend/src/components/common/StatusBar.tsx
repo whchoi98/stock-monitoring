@@ -8,7 +8,7 @@
  */
 import { NEWS_POLL_MS, QUOTE_POLL_MS } from '../../api/queries.ts'
 import { useAlerts } from '../../lib/alertsStore.ts'
-import { formatClock } from '../../lib/clock.ts'
+import { formatDayClock } from '../../lib/clock.ts'
 import { useOnline } from '../../lib/online.ts'
 import { resetPanels, useCollapsedCount } from '../../lib/panelStore.ts'
 import { Clock } from './Clock.tsx'
@@ -24,7 +24,8 @@ export interface StatusBarProps {
 }
 
 export function StatusBar({ marketOpen, asOf, error }: StatusBarProps) {
-  const asOfClock = asOf === undefined ? null : formatClock(asOf)
+  // 화면에서 기준 시각을 말하는 곳은 여기 하나다. 오늘이 아니면 날짜까지 보인다 / The one place that states the as-of; the date appears unless it is today
+  const asOfTime = asOf === undefined ? null : formatDayClock(asOf, Date.now())
   const pendingAlerts = useAlerts().filter((alert) => alert.triggeredAt === undefined).length
   const collapsed = useCollapsedCount()
   const online = useOnline()
@@ -58,9 +59,9 @@ export function StatusBar({ marketOpen, asOf, error }: StatusBarProps) {
             레이아웃 초기화
           </button>
         )}
-        {asOfClock !== null && (
+        {asOfTime !== null && (
           <span className="status" title={`데이터 기준 시각 ${asOf}`}>
-            기준 {asOfClock}
+            기준 {asOfTime.date !== null && `${asOfTime.date} `}{asOfTime.clock}
           </span>
         )}
         <Clock />

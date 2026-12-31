@@ -22,15 +22,18 @@ interface Snapshots {
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/market.json', import.meta.url), 'utf8')) as Snapshots
 export interface ApiState {
   failedMarkets: Set<string>
+  /** 모든 API 연결을 끊는다 / Drops every API connection */
+  unreachable: boolean
   aiRequests: number
   waitForMarket?: (market: string) => Promise<void>
 }
 
 export async function mockApi(page: Page): Promise<ApiState> {
-  const state: ApiState = { failedMarkets: new Set(), aiRequests: 0 }
+  const state: ApiState = { failedMarkets: new Set(), unreachable: false, aiRequests: 0 }
   const latestQuote = Math.max(Date.parse(fixtures.us.asOf), Date.parse(fixtures.kr.asOf))
   await page.clock.setFixedTime(new Date(latestQuote + 60_000))
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    if (state.unreachable) return route.abort('connectionfailed')
     const request = route.request()
     const url = new URL(request.url())
     const parts = url.pathname.split('/')

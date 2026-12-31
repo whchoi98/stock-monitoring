@@ -16,6 +16,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   // 스파이(navigator.onLine)가 실패한 단언 뒤에도 남지 않게 / So a spy (navigator.onLine) never outlives a failed assertion
   vi.restoreAllMocks()
 })
@@ -53,11 +54,12 @@ describe('StatusBar', () => {
     expect(screen.getByText(/KST$/)).toBeTruthy()
   })
 
-  it('asOf가 있으면 기준 시각 칩을 렌더한다 / renders the as-of chip when asOf is given', () => {
-    render(<StatusBar marketOpen={false} asOf="2026-08-03T05:32:00+00:00" />)
-    expect(screen.getByTitle('데이터 기준 시각 2026-08-03T05:32:00+00:00').textContent).toMatch(
-      /^기준 \d{2}:\d{2}$/,
-    )
+  it('기준 시각을 한 번 보이고 오늘이 아니면 날짜를 붙인다 / states the as-of once, with the date unless it is today', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-03T06:00:00Z') })
+    const { rerender } = render(<StatusBar marketOpen={false} asOf="2026-08-03T05:32:00+00:00" />)
+    expect(screen.getByTitle(/^데이터 기준 시각/).textContent).toBe('기준 14:32')
+    rerender(<StatusBar marketOpen={false} asOf="2026-08-01T05:32:00+00:00" />)
+    expect(screen.getByTitle(/^데이터 기준 시각/).textContent).toBe('기준 8.1 14:32')
   })
 
   it('asOf가 없으면 칩을 렌더하지 않는다 / renders no chip without asOf', () => {

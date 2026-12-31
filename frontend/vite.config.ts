@@ -85,5 +85,8 @@ export default defineConfig({
     // @testing-library/react only registers its auto-cleanup when a global afterEach exists; with
     // globals disabled the DOM accumulates across component tests and they silently pollute each other.
     globals: true,
+    // Vitest는 CSS를 빈 문자열로 바꾼다. 원문을 검사하는 `?raw`만 그대로 읽는다 (src/styles/scale.test.ts).
+    // Vitest replaces CSS with an empty string; only `?raw`, which inspects the source, is read as is.
+    css: { include: [/\?raw$/] },
   },
 })

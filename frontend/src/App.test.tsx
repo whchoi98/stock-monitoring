@@ -11,7 +11,7 @@
  * data router.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -93,7 +93,7 @@ it('커맨드 바와 자식 라우트를 렌더하고 지수·지표를 스트�
   expect(screen.getByText('페이지 자리')).toBeTruthy()
   // 개요가 도착하면 스트립이 나타난다 — 지수는 고정 셀, 지표는 크롤 / Once the overview lands the strip appears: indices fixed, indicators crawling
   expect(await screen.findByText('S&P 500')).toBeTruthy()
-  expect((await screen.findAllByText('WTI Oil')).length).toBeGreaterThan(0)
+  expect((await screen.findAllByText('WTI 원유')).length).toBeGreaterThan(0)
   // 상태 바는 장 상태를 envelope에서 읽는다 / The status bar reads the market state off the envelope
   expect(await screen.findByText('장중')).toBeTruthy()
 })
@@ -186,4 +186,29 @@ it('페이지가 렌더 중 던지면 에러 경계가 안내로 대체한다 / 
   expect(screen.getByText('렌더 폭발')).toBeTruthy()
   expect(screen.getByRole('link', { name: '시장 화면으로 이동' }).getAttribute('href')).toBe('/')
   expect(screen.queryByText(/Unexpected Application Error/)).toBeNull()
+})
+
+it('서버에 연결하지 못하면 본문 위에 안내를 한 번만 띄우고 재시도가 모든 조회를 다시 부른다 / an unreachable server is explained once above the content, and the retry refetches', async () => {
+  const fetchMock = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Failed to fetch')))
+  vi.stubGlobal('fetch', fetchMock)
+  const { container } = renderShell()
+
+  const notice = await screen.findByRole('alert')
+  expect(notice.textContent).toContain('서버에 연결하지 못했습니다')
+  expect(container.querySelector('.term-main')!.contains(notice)).toBe(true)
+
+  // 다시 조회하는 동안에도 안내는 남고 버튼만 잠긴다 / The notice stays through the refetch; only the button locks
+  let fail = (_: Error) => {}
+  fetchMock.mockImplementation(() => new Promise((_, reject) => { fail = reject }))
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+  expect(await screen.findByRole('button', { name: '확인 중' })).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toContain('서버에 연결하지 못했습니다')
+  fail(new TypeError('Failed to fetch'))
+
+  // 연결이 돌아오면 사라진다 / It goes away once the connection is back
+  await screen.findByRole('button', { name: '다시 시도' })
+  stubOverview()
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+  expect(await screen.findByText('S&P 500')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
 })

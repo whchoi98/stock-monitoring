@@ -54,8 +54,8 @@ import {
 } from '../../lib/format.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 import { CandleTable } from './CandleTable.tsx'
 import {
@@ -974,7 +974,7 @@ export function PriceChart({ symbol, currency, levels, defaultView = 'candle' }:
 
       <DataNotice error={data === undefined ? null : error} onRetry={retry} />
       {error !== null && data === undefined ? (
-        <ErrorCard onRetry={retry} message="가격 차트를 불러오지 못했습니다" />
+        <PanelError onRetry={retry} message="가격 차트를 불러오지 못했습니다" />
       ) : isLoading ? (
         <Spinner />
       ) : !hasCandles ? (

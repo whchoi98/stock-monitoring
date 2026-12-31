@@ -4,7 +4,7 @@
  */
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { NewsItem } from '../../api/types.ts'
 import { NewsList } from './NewsList.tsx'
@@ -40,10 +40,18 @@ function renderList(items: NewsItem[]) {
   return { ...view, row }
 }
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('NewsList', () => {
-  it('발행 시각을 HH:MM 열로 낸다 / renders the published time as an HH:MM column', () => {
-    const { row } = renderList([DIRECT])
-    expect(row(DIRECT.title).querySelector('.news-time')?.textContent).toMatch(/^\d{2}:\d{2}$/)
+  it('오늘 기사는 시각만, 지난 기사는 날짜까지 한 곳에만 보인다 / the time appears once, with the date only for earlier days', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-03T09:00:00Z') })
+    const EARLIER = { ...DIRECT, id: 'earlier', title: '어제 기사', published: '2026-08-02T04:00:00Z' }
+    const { row } = renderList([DIRECT, EARLIER])
+    expect(row(DIRECT.title).querySelector('.news-time')?.textContent).toBe('13:00')
+    expect(row(EARLIER.title).querySelector('.news-time')?.textContent).toBe('8.2 13:00')
+    expect(row(DIRECT.title).querySelector('.news-meta')?.textContent).toBe('Yahoo Finance')
   })
 
   it('파싱 불가한 시각은 빈 열을 남긴다 (행은 그대로) / an unparseable time leaves the column empty but keeps the row', () => {

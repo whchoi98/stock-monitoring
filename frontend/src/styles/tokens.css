@@ -74,7 +74,17 @@
   --radius: 8px;
   --radius-sm: 4px;
   --font-sans: Pretendard, 'Noto Sans KR', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  /* 숫자·심볼·시각 전용. 한글이 섞이면 공백만 고정폭이 되어 단어 사이가 벌어지므로 한국어 문구에는 쓰지 않는다
+     Numerals, symbols and clocks only: in Korean text just the spaces turn monospaced, so words drift apart */
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, Pretendard, monospace;
+  /* 글자 크기 — 이 일곱 개만 쓴다 (`scale.test.ts`가 검사) / The type scale; these seven only, enforced by `scale.test.ts` */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 36px;
   /*
    * 상단 sticky 블록(커맨드 바 56px + 마켓 스트립 52px + 경계 1px)과 하단 상태 바의 높이 — 내부 스크롤 영역이
    * 뷰포트에 맞춰 최대 높이를 정할 때 쓴다. 실측으로 확정한 값이므로 상단 구성이 바뀌면 다시 측정한다.

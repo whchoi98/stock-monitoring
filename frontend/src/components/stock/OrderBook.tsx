@@ -23,8 +23,8 @@ import type { Market, OrderBookEntry } from '../../api/types.ts'
 import { formatPrice, formatVolume, type Currency } from '../../lib/format.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
 import { DataNotice } from '../common/DataNotice.tsx'
-import { ErrorCard } from '../common/ErrorCard.tsx'
 import { Panel } from '../common/Panel.tsx'
+import { PanelError } from '../common/PanelError.tsx'
 import { SimulatedBadge } from '../common/SimulatedBadge.tsx'
 import { Spinner } from '../common/Spinner.tsx'
 
@@ -57,8 +57,6 @@ export function OrderBook({ symbol }: OrderBookProps) {
   const retry = () => {
     void queryClient.invalidateQueries({ queryKey: ['orderbook', symbol] })
   }
-
-  if (error !== null && data === undefined) return <ErrorCard onRetry={retry} message="호가를 불러오지 못했습니다" />
 
   const entries = data?.entries ?? []
   const asks = descending(entries, 'ask')
@@ -102,8 +100,10 @@ export function OrderBook({ symbol }: OrderBookProps) {
       }
       flush
     >
-      <DataNotice error={error} onRetry={retry} />
-      {isLoading ? (
+      <DataNotice error={data === undefined ? null : error} onRetry={retry} />
+      {error !== null && data === undefined ? (
+        <PanelError onRetry={retry} message="호가를 불러오지 못했습니다" />
+      ) : isLoading ? (
         <div className="panel-pad">
           <Spinner />
         </div>

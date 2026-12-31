@@ -78,9 +78,9 @@ describe('SymbolSearch', () => {
 
     const options = screen.getAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual([
-      'AAPLAppleUS',
-      'AMZNAmazonUS',
-      '005930.KS삼성전자 Samsung ElectronicsKR',
+      'AAPLApple미국',
+      'AMZNAmazon미국',
+      '005930.KS삼성전자 Samsung Electronics한국',
     ])
     expect(options[0]!.getAttribute('aria-selected')).toBe('true')
     expect(input().getAttribute('aria-expanded')).toBe('true')
@@ -112,7 +112,7 @@ describe('SymbolSearch', () => {
     renderSearch()
     fireEvent.focus(input())
     fireEvent.change(input(), { target: { value: '삼성' } })
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['005930.KS삼성전자 Samsung ElectronicsKR'])
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['005930.KS삼성전자 Samsung Electronics한국'])
 
     fireEvent.change(input(), { target: { value: 'ㅅㅅㅈㅈ' } })
     expect(screen.getAllByRole('option')).toHaveLength(1)
