@@ -229,4 +229,26 @@ describe('SymbolSearch', () => {
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(screen.getByText('상세 AAPL')).toBeTruthy()
   })
+
+  it('고르기 상자로 쓰면 이동하지 않고 고른 종목을 넘긴다 / as a picker it hands over the stock instead of navigating', () => {
+    const onChoose = vi.fn()
+    render(
+      <MemoryRouter>
+        <SymbolSearch />
+        <SymbolSearch label="비교할 종목" placeholder="종목 추가" exclude={['AAPL']} onChoose={onChoose} />
+      </MemoryRouter>,
+    )
+    const picker = screen.getByRole('combobox', { name: '비교할 종목' })
+    fireEvent.focus(picker)
+    fireEvent.change(picker, { target: { value: 'a' } })
+    // 이미 고른 종목은 다시 제안하지 않는다 / A stock already chosen is not offered again
+    expect(screen.getAllByRole('option').some((option) => option.textContent?.includes('AAPL'))).toBe(false)
+    fireEvent.keyDown(picker, { key: 'Enter' })
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ symbol: 'AMZN' }))
+    expect((picker as HTMLInputElement).value).toBe('')
+
+    // 전역 단축키는 상단 검색 하나만 받는다 / Only the top bar's search answers the global shortcut
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(document.activeElement).toBe(input())
+  })
 })

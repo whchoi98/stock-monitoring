@@ -37,6 +37,17 @@ function Brand() {
   )
 }
 
+/** 상단 메뉴. 라우트는 `main.tsx`가 정의한다 / The top menu; `main.tsx` defines the routes */
+const MENU = [
+  { to: '/', label: '시장' },
+  { to: '/screener', label: '종목 찾기' },
+  { to: '/compare', label: '비교' },
+  { to: '/global', label: '글로벌' },
+  { to: '/calendar', label: '캘린더' },
+  { to: '/portfolio', label: '포트폴리오' },
+  { to: '/articles', label: '기사 분석' },
+]
+
 export default function App() {
   /*
    * 스트립·상태 바 데이터는 셸에서 한 번만 가져온다 — 시장 화면이 쓰는 `useOverview()`와 같은 쿼리 키라 요청은
@@ -66,10 +77,11 @@ export default function App() {
         <header className="topbar">
           <Brand />
           <nav className="topbar-nav" aria-label="주요 화면">
-            <NavLink to="/" end>
-              시장
-            </NavLink>
-            <NavLink to="/articles">기사 분석</NavLink>
+            {MENU.map(({ to, label }) => (
+              <NavLink key={to} to={to} end={to === '/'}>
+                {label}
+              </NavLink>
+            ))}
           </nav>
           <SymbolSearch />
           <div className="topbar-right">

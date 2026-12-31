@@ -11,7 +11,7 @@
  * data router.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -88,7 +88,11 @@ it('커맨드 바와 자식 라우트를 렌더하고 지수·지표를 스트�
   renderShell()
 
   expect(screen.getByRole('link', { name: '시장' }).getAttribute('href')).toBe('/')
-  expect(screen.getByRole('link', { name: '기사 분석' }).getAttribute('href')).toBe('/articles')
+  const nav = within(screen.getByRole('navigation', { name: '주요 화면' }))
+  expect(nav.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['시장', '/'], ['종목 찾기', '/screener'], ['비교', '/compare'], ['글로벌', '/global'],
+    ['캘린더', '/calendar'], ['포트폴리오', '/portfolio'], ['기사 분석', '/articles'],
+  ])
   expect(screen.getByRole('combobox', { name: '종목 검색' })).toBeTruthy()
   expect(screen.getByText('페이지 자리')).toBeTruthy()
   // 개요가 도착하면 스트립이 나타난다 — 지수는 고정 셀, 지표는 크롤 / Once the overview lands the strip appears: indices fixed, indicators crawling

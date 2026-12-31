@@ -10,8 +10,10 @@
  * same query key (`['stock', symbol]`).
  */
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 
 import { useStock } from '../../api/queries.ts'
+import { toSearch } from '../../lib/compare.ts'
 import { formatPrice, formatVolume, type Currency } from '../../lib/format.ts'
 import { sectorLabel } from '../../lib/labels.ts'
 import { AsOfBadge } from '../common/AsOfBadge.tsx'
@@ -94,6 +96,7 @@ export function StockHeader({ symbol }: StockHeaderProps) {
           </p>
           <div className="qh-quote-actions">
             <AsOfBadge asOf={asOf} />
+            <Link className="btn" to={`/compare?${toSearch([data.symbol])}`}>비교</Link>
             <AlertForm symbol={data.symbol} price={data.price} currency={data.currency} />
           </div>
         </div>

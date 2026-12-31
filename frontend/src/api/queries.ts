@@ -7,14 +7,16 @@
  * Every hook returns `{data, asOf, marketOpen, isLoading, isFetching, error}`, and polling uses only the two constants
  * defined here; never a hand-rolled setInterval.
  */
-import { useQuery, type QueryFunctionContext } from '@tanstack/react-query'
+import { useQueries, useQuery, type QueryFunctionContext, type UseQueryResult } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
 import { apiGet } from './client.ts'
 import type {
   ChartData,
   ChartPeriod,
+  EconomicEvent,
   Envelope,
+  GlobalAsset,
   InvestorsData,
   Market,
   NewsItem,
@@ -22,6 +24,7 @@ import type {
   Overview,
   Quote,
   StockDetail,
+  StockMetrics,
 } from './types.ts'
 
 /** 시세류 폴링 주기 / Polling interval for price-like data */
@@ -154,22 +157,80 @@ export function useNews(): QueryResult<NewsItem[]> {
   return useEnvelopeQuery(['news'], '/api/market/news', NEWS_POLL_MS)
 }
 
+/** 한 시장의 종목 지표 (종목 찾기, 비교, 캘린더) / One market's stock metrics, for the screener, comparison and calendar */
+export function useMetrics(market: Market, options: { enabled?: boolean } = {}): QueryResult<StockMetrics[]> {
+  const query = useQuery({
+    queryKey: ['metrics', market],
+    queryFn: ({ signal }) => apiGet<StockMetrics[]>(`/api/market/metrics?market=${market}`, signal),
+    enabled: options.enabled,
+    refetchInterval: NEWS_POLL_MS,
+  })
+  return unwrap(query.data, isAwaiting(query), query.error, query.isFetching)
+}
+
+/** 세계 지수, 환율, 금리, 원자재, 가상자산, ETF / World indices, currencies, yields, commodities, crypto and ETFs */
+export function useGlobalMarkets(): QueryResult<GlobalAsset[]> {
+  return useEnvelopeQuery(['global'], '/api/market/global', NEWS_POLL_MS)
+}
+
+/** 미국, 한국 경제지표 일정 / US and Korean economic releases */
+export function useEconomicCalendar(): QueryResult<EconomicEvent[]> {
+  return useEnvelopeQuery(['economic-calendar'], '/api/market/calendar', NEWS_POLL_MS)
+}
+
 // ---------------------------------------------------------------------------
 // 종목 / Stocks
 // ---------------------------------------------------------------------------
 
+const stockKey = (symbol: string) => ['stock', symbol] as const
+const stockUrl = (symbol: string) => `/api/stocks/${path(symbol)}`
+const chartKey = (symbol: string, period: ChartPeriod) => ['chart', symbol, period] as const
+const chartUrl = (symbol: string, period: ChartPeriod) => `/api/stocks/${path(symbol)}/chart?period=${period}`
+
 /** 종목 상세 / A stock's detail */
 export function useStock(symbol: string): QueryResult<StockDetail> {
-  return useEnvelopeQuery(['stock', symbol], `/api/stocks/${path(symbol)}`, QUOTE_POLL_MS)
+  return useEnvelopeQuery(stockKey(symbol), stockUrl(symbol), QUOTE_POLL_MS)
 }
 
 /** 종목 차트 (OHLCV + MA + 크로스) / A stock's chart (OHLCV, MAs and crosses) */
 export function useChart(symbol: string, period: ChartPeriod): QueryResult<ChartData> {
-  return useEnvelopeQuery(
-    ['chart', symbol, period],
-    `/api/stocks/${path(symbol)}/chart?period=${period}`,
-    QUOTE_POLL_MS,
-  )
+  return useEnvelopeQuery(chartKey(symbol, period), chartUrl(symbol, period), QUOTE_POLL_MS)
+}
+
+/** 여러 종목을 한 번에 조회한 결과 — 순서는 요청한 심볼 순서다 / Several stocks at once, in the order requested */
+export interface ManyResult<T> {
+  items: { data: T | undefined; isLoading: boolean; error: Error | null }[]
+  /** 하나라도 첫 응답을 기다리는 중 / Any first response is still awaited */
+  isLoading: boolean
+}
+
+function combineMany<T>(results: UseQueryResult<Envelope<T>>[]): ManyResult<T> {
+  const items = results.map((query) => ({ data: query.data?.data, isLoading: isAwaiting(query), error: query.error }))
+  return { items, isLoading: items.some((item) => item.isLoading) }
+}
+
+/** 비교 화면의 종목 상세 — 종목 화면과 같은 키를 쓴다 / Details for the comparison, on the stock screen's own keys */
+export function useStocks(symbols: readonly string[]): ManyResult<StockDetail> {
+  return useQueries({
+    queries: symbols.map((symbol) => ({
+      queryKey: stockKey(symbol),
+      queryFn: ({ signal }: QueryFunctionContext) => apiGet<StockDetail>(stockUrl(symbol), signal),
+      refetchInterval: QUOTE_POLL_MS,
+    })),
+    combine: combineMany<StockDetail>,
+  })
+}
+
+/** 비교 화면의 차트 — 종목 화면과 같은 키를 쓴다 / Charts for the comparison, on the stock screen's own keys */
+export function useCharts(symbols: readonly string[], period: ChartPeriod): ManyResult<ChartData> {
+  return useQueries({
+    queries: symbols.map((symbol) => ({
+      queryKey: chartKey(symbol, period),
+      queryFn: ({ signal }: QueryFunctionContext) => apiGet<ChartData>(chartUrl(symbol, period), signal),
+      refetchInterval: QUOTE_POLL_MS,
+    })),
+    combine: combineMany<ChartData>,
+  })
 }
 
 /** 종목 뉴스 / A stock's news */

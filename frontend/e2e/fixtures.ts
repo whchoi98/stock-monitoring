@@ -5,7 +5,9 @@
  */
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import type { ChartData, Envelope, InvestorsData, NewsItem, OrderBookData, Overview, Quote, StockDetail } from '../src/api/types.ts'
+import type {
+  ChartData, EconomicEvent, Envelope, GlobalAsset, InvestorsData, NewsItem, OrderBookData, Overview, Quote, StockDetail, StockMetrics,
+} from '../src/api/types.ts'
 
 interface Snapshots {
   overview: Envelope<Overview>
@@ -20,6 +22,25 @@ interface Snapshots {
 }
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/market.json', import.meta.url), 'utf8')) as Snapshots
+
+/**
+ * 종목 지표, 글로벌 자산, 경제지표는 2026-12-31 응답이다. 시계를 시세 스냅샷의 날짜로 고정하므로 일정도 같은 날수만큼 옮긴다.
+ * Metrics, global assets and economic releases were captured on 2026-12-31; the clock is pinned to the quote snapshot, so
+ * their dates move back by the same number of days.
+ */
+const insights = JSON.parse(readFileSync(new URL('./fixtures/insights.json', import.meta.url), 'utf8')) as {
+  metricsUs: StockMetrics[]
+  metricsKr: StockMetrics[]
+  global: GlobalAsset[]
+  calendar: EconomicEvent[]
+}
+const DAY_MS = 86_400_000
+const SHIFT_MS = Math.round((Date.parse('2026-12-31T00:00:00Z') - Date.parse(fixtures.overview.asOf)) / DAY_MS) * DAY_MS
+const shifted = (at: string) => new Date(Date.parse(at) - SHIFT_MS).toISOString()
+const metricsOf = (market: string) => (market === 'kr' ? insights.metricsKr : insights.metricsUs)
+  .map((item) => ({ ...item, earnings_at: item.earnings_at === null ? null : shifted(item.earnings_at) }))
+const calendar = insights.calendar.map((event) => ({ ...event, at: shifted(event.at) }))
+
 /** 개요 응답의 시각 / When the overview snapshot was taken */
 export const OVERVIEW_AT = Date.parse(fixtures.overview.asOf)
 
@@ -30,6 +51,8 @@ export interface ApiState {
   /** 서버가 길게 캐시하는 종목 응답이 개요보다 오래된 정도 / How much older the long-cached stock responses are than the overview */
   stockAgeMs?: number
   aiRequests: number
+  /** 종목마다 다른 기울기의 차트를 준다. 스냅샷은 한 종목뿐이라 그대로 쓰면 비교 곡선이 겹친다 / Tilts each stock's chart; the snapshot holds one stock, so comparison lines would coincide */
+  distinctCharts?: boolean
   waitForMarket?: (market: string) => Promise<void>
 }
 
@@ -70,11 +93,25 @@ export async function mockApi(page: Page): Promise<ApiState> {
     }
     if (url.pathname === '/api/market/overview') return json(fixtures.overview)
     if (url.pathname === '/api/market/news') return json(fixtures.news)
+    const insight = (data: unknown) => json({ asOf: fixtures.overview.asOf, marketOpen: false, data })
+    if (url.pathname === '/api/market/metrics') return insight(metricsOf(url.searchParams.get('market') ?? 'us'))
+    if (url.pathname === '/api/market/global') return insight(insights.global)
+    if (url.pathname === '/api/market/calendar') return insight(calendar)
     if (url.pathname.startsWith('/api/stocks/')) {
       const suffix = parts[4]
       const aged = state.stockAgeMs === undefined ? undefined : new Date(OVERVIEW_AT - state.stockAgeMs).toISOString()
       const at = aged === undefined ? {} : { asOf: aged }
-      if (suffix === 'chart') return json({ ...fixtures.chart, ...at, data: { ...fixtures.chart.data, symbol, period: url.searchParams.get('period') } })
+      if (suffix === 'chart') {
+        const { candles } = fixtures.chart.data
+        const tilt = state.distinctCharts ? ([...symbol].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 7 - 3) / 12 : 0
+        return json({
+          ...fixtures.chart, ...at,
+          data: {
+            ...fixtures.chart.data, symbol, period: url.searchParams.get('period'),
+            candles: tilt === 0 ? candles : candles.map((candle, index) => ({ ...candle, close: candle.close * (1 + (tilt * index) / candles.length) })),
+          },
+        })
+      }
       if (suffix === 'news') return json({ ...fixtures.stockNews, ...at })
       if (suffix === 'orderbook') return json(fixtures.orderbook)
       if (suffix === 'investors') return json({ ...fixtures.investors, ...at })

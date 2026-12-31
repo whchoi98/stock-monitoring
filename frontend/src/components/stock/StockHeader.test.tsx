@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 
 import { useStock } from '../../api/queries.ts'
@@ -18,8 +19,11 @@ const DETAIL: StockDetail = {
 
 it('국가는 한 번만, 업종은 한국어로 표시한다 / names the country once and the sector in Korean', () => {
   vi.mocked(useStock).mockReturnValue({ data: DETAIL, asOf: undefined, marketOpen: false, isLoading: false, error: null })
-  const { container } = render(<QueryClientProvider client={new QueryClient()}><StockHeader symbol="NVDA" /></QueryClientProvider>)
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}><MemoryRouter><StockHeader symbol="NVDA" /></MemoryRouter></QueryClientProvider>,
+  )
 
   expect([...container.querySelectorAll('.qh-symbol-row .badge')].map((badge) => badge.textContent)).toEqual(['미국', '반도체'])
   expect(screen.queryByText('US')).toBeNull()
+  expect(screen.getByRole('link', { name: '비교' }).getAttribute('href')).toBe('/compare?s=NVDA')
 })

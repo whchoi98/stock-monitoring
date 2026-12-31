@@ -58,6 +58,9 @@ const INDICATOR_LABEL: Record<string, string> = {
   '^TNX': '미 국채 10년',
 }
 
+/** 경제지표의 국가 / The country of an economic release */
+export const COUNTRY_LABEL = { US: '미국', KR: '한국' } as const
+
 export function sectorLabel(sector: string): string {
   return SECTOR_LABEL[sector] ?? sector
 }

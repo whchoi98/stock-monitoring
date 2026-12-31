@@ -279,6 +279,67 @@ export interface Overview {
 }
 
 // ---------------------------------------------------------------------------
+// 종목 지표, 글로벌 자산, 경제지표 일정 / Stock metrics, global assets, economic releases
+// ---------------------------------------------------------------------------
+
+/**
+ * 종목 찾기와 비교가 쓰는 느린 값. 현재가와 비교하는 값은 화면이 실시간 가격으로 계산한다. Yahoo가 주지 않는 값은 null이다
+ * (한국 종목의 PER, PBR). `dividend_yield`는 퍼센트 스케일이다.
+ * Slow-moving values behind the screener and the comparison; anything relative to the price is computed from the live
+ * quote. What Yahoo omits is null (KR ratios). `dividend_yield` is percent-scale.
+ */
+export interface StockMetrics {
+  symbol: string
+  week52_high: number | null
+  week52_low: number | null
+  ma50: number | null
+  ma200: number | null
+  avg_volume: number | null
+  pe_ratio: number | null
+  forward_pe: number | null
+  pbr: number | null
+  dividend_yield: number | null
+  /** 1(적극 매수)~5(매도) / 1 (strong buy) to 5 (sell) */
+  analyst_rating: number | null
+  /** 다음 실적 발표 (ISO UTC) / Next earnings release (ISO UTC) */
+  earnings_at: string | null
+  /** Yahoo의 추정 일정이면 true / True when the date is Yahoo's estimate */
+  earnings_estimated: boolean
+}
+
+/** 백엔드 `config.GLOBAL_ASSETS`의 묶음 / The groups of the backend's `config.GLOBAL_ASSETS` */
+export type AssetGroup = 'americas' | 'asia' | 'europe' | 'fx' | 'rates' | 'commodity' | 'crypto' | 'etf_us' | 'etf_kr'
+
+export interface GlobalAsset {
+  symbol: string
+  name: string
+  group: AssetGroup
+  /** `""`(지수), `"%"`(금리), `"USD"`, `"KRW"` / Empty for an index, `"%"` for a yield */
+  unit: string
+  value: number
+  change: number
+  change_pct: number
+  week52_high: number | null
+  week52_low: number | null
+}
+
+export interface EconomicEvent {
+  name: string
+  /** 주요 지표만 한국어 이름이 있다 / Only the major releases carry a Korean name */
+  name_ko: string | null
+  country: 'US' | 'KR'
+  at: string
+  period: string
+  unit: string
+  actual: number | null
+  expected: number | null
+  previous: number | null
+  major: boolean
+  /** Yahoo가 여러 날에 되풀이한 일정이라 날짜가 확정되지 않았다 / Repeated across days by Yahoo, so the date is not settled */
+  unconfirmed: boolean
+}
+
+// ---------------------------------------------------------------------------
 // AI 분석 / AI analysis
 // ---------------------------------------------------------------------------
 

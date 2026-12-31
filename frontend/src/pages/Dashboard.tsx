@@ -10,6 +10,7 @@ import type { Market } from '../api/types.ts'
 import type { QuoteScope } from '../lib/markets.ts'
 import { useOnline } from '../lib/online.ts'
 import { useWatchlist } from '../lib/watchlistStore.ts'
+import { PageHeading } from '../components/common/PageHeading.tsx'
 import { ScopeTabs } from '../components/common/ScopeTabs.tsx'
 import { MacroPanel } from '../components/market/MacroPanel.tsx'
 import { MarketMap } from '../components/market/MarketMap.tsx'
@@ -51,28 +52,21 @@ export default function Dashboard() {
 
   return (
     <div className="market-workspace">
-      <header className="workspace-heading">
-        <div className="workspace-title">
-          <span className="eyebrow">MARKET WORKSPACE</span>
-          <h1>시장 한눈에</h1>
-          <p>미국·한국 주요 종목과 시장 뉴스</p>
+      <PageHeading eyebrow="MARKET WORKSPACE" title="시장 한눈에" description="미국·한국 주요 종목과 시장 뉴스">
+        <div className="workspace-meta">
+          <span><span className="watch-mark" aria-hidden="true">★</span> 관심 {symbols.length}종목</span>
+          <span>{QUOTE_POLL_MS / 1000}초마다 자동 갱신</span>
         </div>
-        <div className="workspace-tools">
-          <div className="workspace-meta">
-            <span><span className="watch-mark" aria-hidden="true">★</span> 관심 {symbols.length}종목</span>
-            <span>{QUOTE_POLL_MS / 1000}초마다 자동 갱신</span>
-          </div>
-          <div className="workspace-controls">
-            <ScopeTabs value={scope} onChange={onScopeChange} />
-            <button type="button" className="btn workspace-refresh" aria-label="시장 데이터 새로고침" disabled={!online || refreshing} onClick={refresh}>
-              <svg className={refreshing ? 'refresh-icon is-refreshing' : 'refresh-icon'} viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M16.4 8A6.5 6.5 0 1 0 16 13M16.4 8V3m0 5h-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {refreshing ? '갱신 중' : '새로고침'}
-            </button>
-          </div>
+        <div className="workspace-controls">
+          <ScopeTabs value={scope} onChange={onScopeChange} />
+          <button type="button" className="btn workspace-refresh" aria-label="시장 데이터 새로고침" disabled={!online || refreshing} onClick={refresh}>
+            <svg className={refreshing ? 'refresh-icon is-refreshing' : 'refresh-icon'} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M16.4 8A6.5 6.5 0 1 0 16 13M16.4 8V3m0 5h-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {refreshing ? '갱신 중' : '새로고침'}
+          </button>
         </div>
-      </header>
+      </PageHeading>
       {scope === 'watch' && (
         <p className="workspace-context">관심 종목은 미국·한국을 함께 표시합니다. 시장 요약은 {market === 'us' ? '미국' : '한국'} 기준입니다.</p>
       )}

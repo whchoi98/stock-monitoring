@@ -5,10 +5,11 @@
 import { describe, expect, it } from 'vitest'
 
 import globalCss from './global.css?raw'
+import menusCss from './menus.css?raw'
 import tokensCss from './tokens.css?raw'
 import workspaceCss from './workspace.css?raw'
 
-const css = [tokensCss, globalCss, workspaceCss].join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = [tokensCss, globalCss, workspaceCss, menusCss].join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
 
 function declarations(property: string): string[] {
   return [...css.matchAll(new RegExp(`(?:^|[\\s;{])(?:${property})\\s*:\\s*([^;}]+)`, 'g'))].map((match) => match[1].trim())

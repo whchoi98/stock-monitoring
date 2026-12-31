@@ -386,6 +386,26 @@ test('return figures keep a margin inside their cells', async ({ page }) => {
   expect(Math.min(...margins)).toBeGreaterThanOrEqual(8)
 })
 
+test('return figures take the direction colour', async ({ page }) => {
+  await page.goto('/stocks/AAPL')
+  const figures = page.getByRole('region', { name: '기간수익률' }).locator('.stat-value')
+  await expect(figures.first()).toBeVisible()
+  const colors = await figures.evaluateAll(nodes => {
+    const read = (name: string) => {
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = `var(${name})`
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }
+    const expected: Record<string, string> = { '▲': read('--up'), '▼': read('--down') }
+    return nodes.map(node => ({ text: node.textContent!, color: getComputedStyle(node).color, expected: expected[node.textContent![0]] }))
+  })
+  const signed = colors.filter(({ expected }) => expected !== undefined)
+  expect(signed.length).toBeGreaterThan(0)
+  for (const { text, color, expected } of signed) expect(color, text).toBe(expected)
+})
+
 test('panel preferences, news filters and themes survive reload', async ({ page }) => {
   await page.goto('/')
   const news = page.getByRole('region', { name: '시장 뉴스', exact: true })

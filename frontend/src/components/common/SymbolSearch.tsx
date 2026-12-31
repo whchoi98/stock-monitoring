@@ -13,6 +13,10 @@
  * ARIA 1.2 콤보박스 패턴: 입력이 `combobox`, 목록이 `listbox`, 활성 항목은 `aria-activedescendant`로 가리킨다.
  * ARIA 1.2 combobox pattern: the input is the `combobox`, the list a `listbox`, the active option pointed at by
  * `aria-activedescendant`.
+ *
+ * `onChoose`를 넘기면 이동하지 않고 고른 종목을 돌려주는 고르기 상자가 된다(비교, 포트폴리오). 전역 단축키는 상단 검색만 받는다.
+ * With `onChoose` it becomes a picker that hands the stock over instead of navigating (comparison, portfolio); only the
+ * top bar's search answers the global shortcuts.
  */
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -29,7 +33,20 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
 }
 
-export function SymbolSearch() {
+export interface SymbolSearchProps {
+  label?: string
+  placeholder?: string
+  /** 제안하지 않을 심볼 / Symbols not to offer */
+  exclude?: readonly string[]
+  onChoose?: (quote: Quote) => void
+}
+
+const NONE: readonly string[] = []
+
+export function SymbolSearch({
+  label = '종목 검색', placeholder = '종목 검색 · 심볼 · 종목명 · 초성', exclude = NONE, onChoose,
+}: SymbolSearchProps) {
+  const picker = onChoose !== undefined
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement | null>(null)
   const composing = useRef(false)
@@ -39,7 +56,10 @@ export function SymbolSearch() {
   const [activeIndex, setActiveIndex] = useState(0)
 
   const { quotes, isLoading, isFetching, error } = useSymbolUniverse(focused)
-  const results = useMemo(() => searchSymbols(quotes, query), [quotes, query])
+  const results = useMemo(
+    () => searchSymbols(quotes.filter((quote) => !exclude.includes(quote.symbol)), query),
+    [quotes, query, exclude],
+  )
 
   const expanded = focused && query.trim() !== ''
   // 결과가 줄어들어도 활성 인덱스가 범위를 벗어나지 않게 한다 / Keep the active index inside a shrinking result set
@@ -51,6 +71,7 @@ export function SymbolSearch() {
    * Global shortcuts: `⌘K`/`Ctrl+K` anywhere, `/` only when not already typing into another field.
    */
   useEffect(() => {
+    if (picker) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return
       const isK = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k'
@@ -67,11 +88,13 @@ export function SymbolSearch() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [picker])
 
   const choose = (quote: Quote) => {
     setQuery('')
     setActiveIndex(0)
+    // 고르기 상자는 이어서 더 고를 수 있게 포커스를 유지한다 / A picker keeps focus so the next stock can follow
+    if (onChoose !== undefined) return onChoose(quote)
     inputRef.current?.blur()
     // 시세 표의 행 이동과 같은 경로 형식 / The same path shape as the quote table's row navigation
     navigate(`/stocks/${quote.symbol}`)
@@ -105,7 +128,7 @@ export function SymbolSearch() {
   }
 
   return (
-    <div className="search">
+    <div className={picker ? 'search search-picker' : 'search'}>
       <svg className="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
       </svg>
@@ -114,12 +137,12 @@ export function SymbolSearch() {
         className="search-input"
         type="text"
         role="combobox"
-        aria-label="종목 검색"
+        aria-label={label}
         aria-expanded={expanded}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? optionId(active) : undefined}
-        placeholder="종목 검색 · 심볼 · 종목명 · 초성"
+        placeholder={placeholder}
         autoComplete="off"
         spellCheck={false}
         value={query}
@@ -133,7 +156,7 @@ export function SymbolSearch() {
         onCompositionEnd={() => { composing.current = false }}
         onKeyDown={onKeyDown}
       />
-      {!focused && (
+      {!focused && !picker && (
         <kbd className="search-kbd" aria-hidden="true">
           ⌘K
         </kbd>

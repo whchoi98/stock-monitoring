@@ -189,6 +189,54 @@ button {
   margin-left: auto;
 }
 
+/*
+ * 메뉴가 일곱 개라 폭이 줄면 먼저 브랜드 글자를 접고, 그다음 메뉴를 자기 줄로 내린다. 브랜드 글자는 링크의 이름이므로 보이지만 않게 한다.
+ * With seven menu entries the brand's text folds first, then the menu takes its own row. The text names the link, so it is
+ * hidden from sight only.
+ */
+@media (max-width: 1199px) {
+  .brand-name,
+  .brand-tag {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+@media (max-width: 899px) {
+  .topbar {
+    gap: 0 12px;
+  }
+
+  .brand,
+  .topbar .search,
+  .topbar-right {
+    margin-top: 8px;
+  }
+
+  .topbar .search {
+    max-width: none;
+  }
+
+  .topbar-nav {
+    order: 3;
+    flex: 1 0 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .topbar-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topbar-nav a {
+    justify-content: center;
+    height: 40px;
+  }
+}
+
 /* ── 종목 검색 (콤보박스) / Symbol search (combobox) ── */
 .search {
   position: relative;
@@ -1154,6 +1202,10 @@ button {
   white-space: nowrap;
 }
 
+/* 등락 값은 방향색 — 위 본문색을 넘어야 한다 / A change takes its direction colour, outranking the body colour above */
+.stat-value.up { color: var(--up); }
+.stat-value.down { color: var(--down); }
+
 @media (max-width: 560px) {
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1434,17 +1486,15 @@ tr.down .pct {
 
 /* 휴대폰에서도 두 줄짜리 커맨드 바를 유지한다 / Keep the command bar to two rows on phones. */
 @media (max-width: 560px) {
-  .topbar { gap: 8px; min-height: 0; padding: 8px 12px; }
+  .topbar { gap: 0 8px; min-height: 0; padding: 0 12px; }
   .brand { gap: 8px; }
   .brand-mark { width: 24px; height: 24px; font-size: var(--fs-md); }
-  .brand-name { font-size: var(--fs-xs); letter-spacing: 0.02em; }
-  .brand-tag { display: none; }
-  .topbar-nav { margin-left: auto; align-self: center; }
-  .topbar-nav a { height: 36px; padding: 0 8px; font-size: var(--fs-sm); }
   .topbar-right { margin-left: 0; }
   .theme-toggle { justify-content: center; gap: 0; width: 36px; height: 36px; padding: 0; font-size: 0; }
-  .search { order: 3; flex: 1 0 100%; max-width: none; }
+  .search { flex: 1 1 0; min-width: 0; }
   .search-input { height: 36px; font-size: var(--fs-lg); }
+  /* 일곱 개가 스크롤 없이 한 줄에 들어간다 / All seven fit one line without scrolling */
+  .topbar-nav a { flex: 1 0 auto; padding: 0 4px; font-size: var(--fs-sm); }
   .search-input::placeholder { font-size: var(--fs-sm); }
   .ai-ask .ai-ask-input,
   .alert-form .alert-input { min-height: 40px; font-size: var(--fs-lg); }

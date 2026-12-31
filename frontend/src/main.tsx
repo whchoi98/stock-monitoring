@@ -8,6 +8,8 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 
 import './styles/global.css'
+// global.css의 공용 규칙을 화면별로 바꾸므로 그 뒤에 온다 / Follows global.css because it adapts the shared rules per screen
+import './styles/menus.css'
 import { ApiError } from './api/client.ts'
 import App, { NotFound, RouteError } from './App.tsx'
 
@@ -46,11 +48,11 @@ const queryClient = new QueryClient({
 })
 
 /**
- * 라우트 테이블 — F7에서 완성됐다 / The route table, completed in F7.
+ * 라우트 테이블. 상단 메뉴의 순서와 이름은 `App.tsx`에 있다 / The route table; the menu's order and names live in `App.tsx`.
  *
- * 세 페이지 모두 lazy 라우트다 — 페이지 코드를 첫 진입 때 내려받게 해 초기 번들을 셸로 유지한다
+ * 모든 페이지는 lazy 라우트다 — 페이지 코드를 첫 진입 때 내려받게 해 초기 번들을 셸로 유지한다
  * (상세는 lightweight-charts, 상세·기사 화면은 react-markdown을 끌고 온다).
- * All three pages are lazy routes, keeping the initial bundle down to the shell by fetching a page's code on
+ * Every page is a lazy route, keeping the initial bundle down to the shell by fetching a page's code on
  * first entry (the detail page pulls in lightweight-charts, and both it and the article screen react-markdown).
  *
  * 죽은 링크와 렌더 예외에도 사용자에게 react-router 기본 화면(스택 트레이스)을 보이지 않는다:
@@ -80,6 +82,12 @@ const router = createBrowserRouter([
         path: 'stocks/:symbol',
         lazy: async () => ({ Component: (await import('./pages/StockDetail.tsx')).default }),
       },
+      // 탐색 화면. 고른 조건과 종목은 쿼리 파라미터에 있다 / Exploration pages; the chosen preset and stocks live in the query
+      { path: 'screener', lazy: async () => ({ Component: (await import('./pages/Screener.tsx')).default }) },
+      { path: 'compare', lazy: async () => ({ Component: (await import('./pages/Compare.tsx')).default }) },
+      { path: 'global', lazy: async () => ({ Component: (await import('./pages/GlobalMarkets.tsx')).default }) },
+      { path: 'calendar', lazy: async () => ({ Component: (await import('./pages/Calendar.tsx')).default }) },
+      { path: 'portfolio', lazy: async () => ({ Component: (await import('./pages/Portfolio.tsx')).default }) },
       {
         /*
          * 기사 식별 정보(url/title/language)는 경로가 아니라 **쿼리 파라미터**로 온다 — 기사 URL 자체를
