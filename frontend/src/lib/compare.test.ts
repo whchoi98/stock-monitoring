@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartData } from '../api/types.ts'
-import { assignSlots, axisTicks, linePath, MAX_COMPARE, normalize, parseSymbols, spreadLabels, toSearch } from './compare.ts'
+import tokens from '../styles/tokens.css?raw'
+import { assignSlots, axisTicks, lateStarters, linePath, MAX_COMPARE, normalize, parseSymbols, spreadLabels, toSearch } from './compare.ts'
 
 function chart(symbol: string, points: [string, number][]): ChartData {
   return {
@@ -13,7 +14,8 @@ function chart(symbol: string, points: [string, number][]): ChartData {
 describe('parseSymbols', () => {
   it('중복과 빈 값을 버리고 별칭을 바로잡고 최대 개수에서 자른다 / dedupes, canonicalises and caps', () => {
     expect(parseSymbols('aapl,,AAPL, 005930.KS ')).toEqual(['AAPL', '005930.KS'])
-    expect(parseSymbols('A,B,C,D,E')).toHaveLength(MAX_COMPARE)
+    expect(MAX_COMPARE).toBe(5)
+    expect(parseSymbols('A,B,C,D,E,F')).toEqual(['A', 'B', 'C', 'D', 'E'])
     expect(parseSymbols(null)).toEqual([])
   })
 
@@ -59,18 +61,39 @@ describe('normalize', () => {
   })
 })
 
+describe('lateStarters', () => {
+  it('뒤늦게 상장해 비교 시작일을 늦춘 종목을 찾는다 / finds the stock whose late listing moved the start', () => {
+    const old = chart('OLD', [['2026-10-01', 1], ['2026-12-31', 2]])
+    const fresh = chart('NEW', [['2026-11-19', 1], ['2026-12-31', 2]])
+    expect(lateStarters([old, fresh])).toEqual(['NEW'])
+    // 비교 대상이 없거나 똑같이 짧으면 줄어든 기간도 없다 / Alone, or all equally short, nothing was cut
+    expect(lateStarters([fresh])).toEqual([])
+    expect(lateStarters([fresh, chart('B', [])])).toEqual([])
+  })
+
+  it('연휴로 며칠 늦은 시장은 세지 않는다 / ignores a market that was only shut for a holiday', () => {
+    expect(lateStarters([chart('US', [['2026-10-01', 1]]), chart('KR', [['2026-10-09', 1]])])).toEqual([])
+  })
+})
+
 it('linePath는 빈 날을 건너뛰어 선을 잇는다 / linePath bridges the gaps', () => {
   expect(linePath([0, null, 10], 0, 10)).toBe('M0,100L100,0')
   expect(linePath([null, null], 0, 10)).toBe('')
 })
 
 describe('assignSlots', () => {
+  it('자리마다 두 테마의 색이 있다 / every slot has a colour in both themes', () => {
+    const defined = [...tokens.matchAll(/--series-(\d+):\s*#[0-9a-f]{6}/g)].map(([, slot]) => Number(slot))
+    const slots = Array.from({ length: MAX_COMPARE }, (_, index) => index + 1)
+    expect(defined).toEqual([...slots, ...slots])
+  })
+
   it('하나를 빼도 나머지의 색 자리는 그대로고 새 종목이 빈자리를 쓴다 / removing one never repaints the rest', () => {
     const first = assignSlots([], ['A', 'B', 'C'])
-    expect(first).toEqual(['A', 'B', 'C', null])
+    expect(first).toEqual(['A', 'B', 'C', null, null])
     const removed = assignSlots(first, ['B', 'C'])
-    expect(removed).toEqual([null, 'B', 'C', null])
-    expect(assignSlots(removed, ['B', 'C', 'D'])).toEqual(['D', 'B', 'C', null])
+    expect(removed).toEqual([null, 'B', 'C', null, null])
+    expect(assignSlots(removed, ['B', 'C', 'D'])).toEqual(['D', 'B', 'C', null, null])
   })
 })
 

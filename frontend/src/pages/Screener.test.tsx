@@ -73,10 +73,10 @@ it('지표를 기다리는 동안 값이 없는 것처럼 보이지 않는다 / 
   expect(screen.queryAllByText('—')).toEqual([])
 })
 
-it('고른 종목을 비교 화면으로 넘기고 네 개에서 멈춘다 / hands up to four stocks to the comparison', async () => {
-  stubApi(API)
+it('고른 종목을 비교 화면으로 넘기고 다섯 개에서 멈춘다 / hands up to five stocks to the comparison', async () => {
+  stubApi({ ...API, '/api/market/quotes?market=us': [...US, quote('V', { market_cap: 5e10 })] })
   renderPage(<Screener />, '/screener')
-  await waitFor(() => expect(names()).toHaveLength(5))
+  await waitFor(() => expect(names()).toHaveLength(6))
   const box = (name: string) => screen.getByRole('checkbox', { name: `${name} 비교에 추가` }) as HTMLInputElement
   fireEvent.click(box('애플'))
   expect(screen.queryByRole('link', { name: /비교하기/ })).toBeNull()
@@ -84,6 +84,8 @@ it('고른 종목을 비교 화면으로 넘기고 네 개에서 멈춘다 / han
   expect(screen.getByRole('link', { name: '2종목 비교하기' }).getAttribute('href')).toBe('/compare?s=AAPL,KO')
   fireEvent.click(box('TSLA'))
   fireEvent.click(box('NVDA'))
+  expect(box('마이크로소프트').disabled).toBe(false)
+  fireEvent.click(box('V'))
   expect(box('마이크로소프트').disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: '선택 해제' }))
   expect(box('마이크로소프트').disabled).toBe(false)

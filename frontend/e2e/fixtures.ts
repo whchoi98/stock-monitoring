@@ -1,6 +1,8 @@
 /**
- * 2026-09-13 공개 API 및 100+100종목 시세 스냅샷을 사용한다. 파생 종목·기간 응답과 AI는 모의 응답이다.
- * Public API and 100+100 quote snapshots from 2026-09-13, with synthetic detail/period variants and AI output.
+ * 2026-09-13 공개 API와 두 시장 전 종목의 시세 스냅샷을 사용한다. 그 뒤 상장한 ANT 행만 2026-12-31 응답이다. 파생 종목·기간
+ * 응답과 AI는 모의 응답이다.
+ * Public API and full quote snapshots from 2026-09-13; only ANT, listed later, was captured on 2026-12-31. Detail/period
+ * variants and AI output are synthetic.
  * No upstream service is contacted.
  */
 import { readFileSync } from 'node:fs'
@@ -40,6 +42,12 @@ const shifted = (at: string) => new Date(Date.parse(at) - SHIFT_MS).toISOString(
 const metricsOf = (market: string) => (market === 'kr' ? insights.metricsKr : insights.metricsUs)
   .map((item) => ({ ...item, earnings_at: item.earnings_at === null ? null : shifted(item.earnings_at) }))
 const calendar = insights.calendar.map((event) => ({ ...event, at: shifted(event.at) }))
+
+/** 시장별 종목 수 / Stocks per market */
+export const LISTED = { us: fixtures.us.data.length, kr: fixtures.kr.data.length }
+
+/** 상장한 지 얼마 안 된 종목이 가진 거래일 수 / Trading days a recent listing has */
+const RECENT_LISTING = { symbol: 'ANT', days: 29 }
 
 /** 개요 응답의 시각 / When the overview snapshot was taken */
 export const OVERVIEW_AT = Date.parse(fixtures.overview.asOf)
@@ -102,7 +110,7 @@ export async function mockApi(page: Page): Promise<ApiState> {
       const aged = state.stockAgeMs === undefined ? undefined : new Date(OVERVIEW_AT - state.stockAgeMs).toISOString()
       const at = aged === undefined ? {} : { asOf: aged }
       if (suffix === 'chart') {
-        const { candles } = fixtures.chart.data
+        const candles = symbol === RECENT_LISTING.symbol ? fixtures.chart.data.candles.slice(-RECENT_LISTING.days) : fixtures.chart.data.candles
         const tilt = state.distinctCharts ? ([...symbol].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 7 - 3) / 12 : 0
         return json({
           ...fixtures.chart, ...at,

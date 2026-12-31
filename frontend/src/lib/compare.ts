@@ -6,7 +6,7 @@ import type { ChartData } from '../api/types.ts'
 import { canonicalSymbol } from './symbols.ts'
 
 /** 색을 구분할 수 있는 최대 개수 / As many as the palette keeps apart */
-export const MAX_COMPARE = 4
+export const MAX_COMPARE = 5
 
 export function parseSymbols(raw: string | null): string[] {
   const symbols = (raw ?? '').split(',').map((item) => canonicalSymbol(item.trim().toUpperCase())).filter((item) => item !== '')
@@ -75,6 +75,19 @@ export function normalize(charts: readonly ChartData[]): Normalized {
     return { symbol: chart.symbol, values, last }
   })
   return { dates, series, min, max }
+}
+
+/** 두 시장의 연휴가 겹쳐도 넘지 않는 날수 / Longer than any holiday gap between the two markets */
+const HOLIDAY_GAP_MS = 10 * 86_400_000
+
+/**
+ * 뒤늦게 상장해 비교 시작일을 늦춘 종목들 — `normalize`는 모두가 값을 가진 첫날부터 그리므로 나머지의 앞 기간이 잘린다.
+ * The stocks whose late listing moved the start: `normalize` begins on the first day all of them cover, cutting the rest short.
+ */
+export function lateStarters(charts: readonly ChartData[]): string[] {
+  const starts = charts.flatMap(({ symbol, candles }) => (candles.length === 0 ? [] : [{ symbol, at: Date.parse(candles[0].time) }]))
+  const earliest = Math.min(...starts.map(({ at }) => at))
+  return starts.filter(({ at }) => at - earliest > HOLIDAY_GAP_MS).map(({ symbol }) => symbol)
 }
 
 /** 0~100 좌표의 SVG 경로. 빈 날은 건너뛰어 앞뒤를 잇는다 / An SVG path in 0–100 space; gaps are bridged */

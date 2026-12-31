@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { mockApi, OVERVIEW_AT, type ApiState } from './fixtures.ts'
+import { LISTED, mockApi, OVERVIEW_AT, type ApiState } from './fixtures.ts'
 
 const states = new WeakMap<Page, ApiState>()
 const errors = new WeakMap<Page, string[]>()
@@ -67,15 +67,15 @@ test('watchlist holds both markets and survives detail/back navigation', async (
   await expect(rows(page)).toHaveCount(2)
 })
 
-test('each market exports all 100 companies including the final addition', async ({ page }) => {
-  for (const [market, lastSymbol, currency] of [['us', 'SO', 'USD'], ['kr', '004990.KS', 'KRW']]) {
+test('each market exports every company including the final addition', async ({ page }) => {
+  for (const [market, lastSymbol, currency] of [['us', 'ANT', 'USD'], ['kr', '004990.KS', 'KRW']] as const) {
     await page.goto(`/?market=${market}`)
-    await expect(rows(page)).toHaveCount(100)
+    await expect(rows(page)).toHaveCount(LISTED[market])
     const downloadPromise = page.waitForEvent('download')
     await quotes(page).getByRole('button', { name: 'CSV 내보내기' }).click()
     const download = await downloadPromise
     const csv = await readFile((await download.path())!, 'utf8')
-    expect(csv.trim().split('\r\n')).toHaveLength(101)
+    expect(csv.trim().split('\r\n')).toHaveLength(LISTED[market] + 1)
     expect(csv).toContain(lastSymbol)
     expect(csv).toContain(currency)
   }
@@ -135,12 +135,12 @@ test('legacy Korean bookmarks retain watchlists and fire a saved alert only once
 
 test('failed refresh retains rows; retry and offline state recover', async ({ page }) => {
   await page.goto('/')
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.us)
   states.get(page)!.failedMarkets.add('us')
   await page.getByRole('button', { name: '시장 데이터 새로고침' }).click()
   const notice = quotes(page).getByRole('status', { name: '데이터 갱신 안내' })
   await expect(notice).toBeVisible()
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.us)
   states.get(page)!.failedMarkets.clear()
   await notice.getByRole('button', { name: '다시 시도' }).click()
   await expect(notice).toBeHidden()
@@ -148,7 +148,7 @@ test('failed refresh retains rows; retry and offline state recover', async ({ pa
   await page.context().setOffline(true)
   await expect(page.getByText('오프라인', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '시장 데이터 새로고침' })).toBeDisabled()
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.us)
   await page.context().setOffline(false)
   await expect(page.getByText('오프라인', { exact: true })).toBeHidden()
 })
@@ -261,7 +261,7 @@ test('pending Korean search distinguishes loading from no matches', async ({ pag
   const ready = new Promise<void>(resolve => { release = resolve })
   states.get(page)!.waitForMarket = market => market === 'kr' ? ready : Promise.resolve()
   await page.goto('/')
-  await expect(rows(page)).toHaveCount(100)
+  await expect(rows(page)).toHaveCount(LISTED.us)
   const search = page.getByRole('combobox', { name: '종목 검색' })
   await search.fill('삼성전자')
   try {
@@ -317,7 +317,7 @@ test('a dead connection is explained once and leaves every panel in place', asyn
 
   states.get(page)!.unreachable = false
   await notice.getByRole('button', { name: '다시 시도' }).click()
-  await expect(page.locator('.stock-table tbody tr')).toHaveCount(100)
+  await expect(page.locator('.stock-table tbody tr')).toHaveCount(LISTED.us)
   await expect(page.locator('.news-item').first()).toBeVisible()
   await expect(notice).toHaveCount(0)
 })

@@ -41,6 +41,14 @@ describe('matchHangul', () => {
     expect(matchHangul('일라이 릴리', '릴리')).toBe('includes')
   })
 
+  it('소리가 같은 ㅐ와 ㅔ, ㅒ와 ㅖ는 같은 글자로 본다 / treats the like-sounding ㅐ/ㅔ and ㅒ/ㅖ as one', () => {
+    expect(matchHangul('앤트로픽', '엔트로픽')).toBe('prefix')
+    expect(matchHangul('넷플릭스', '냇플')).toBe('prefix')
+    expect(matchHangul('앤트로픽', '인트로픽')).toBeNull()
+    // 초성과 받침은 그대로 비교한다 / The initial and final consonants still have to match
+    expect(matchHangul('앤트로픽', '엘트로픽')).toBeNull()
+  })
+
   it('빈 질의·이름보다 긴 질의는 맞지 않는다 / an empty query or one longer than the name never matches', () => {
     expect(matchHangul('삼성전자', '')).toBeNull()
     expect(matchHangul('삼성', '삼성전자')).toBeNull()

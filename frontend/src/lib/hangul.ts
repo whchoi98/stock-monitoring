@@ -11,7 +11,8 @@
 
 const SYLLABLE_BASE = 0xac00
 const SYLLABLE_LAST = 0xd7a3
-const PER_INITIAL = 21 * 28
+const FINALS = 28
+const PER_INITIAL = 21 * FINALS
 
 /** 19개 초성 (호환 자모) / The 19 initial consonants (compatibility jamo) */
 const CHOSEONG = [
@@ -38,12 +39,25 @@ export function toChoseong(text: string): string {
 }
 
 /**
- * 질의 한 글자가 이름 한 글자와 맞는가 — 같은 글자이거나, 질의가 초성 자모이고 이름 글자의 초성과 같으면 맞는다.
- * Does one query character match one name character: equal, or the query is an initial jamo equal to the name character's
- * initial.
+ * 소리가 같아 외래어 표기에서 자주 섞이는 모음을 하나로 모은다 — ㅐ는 ㅔ로, ㅒ는 ㅖ로 ("앤트로픽"과 "엔트로픽").
+ * Fold the vowels that sound alike and get swapped in loanwords: ㅐ to ㅔ and ㅒ to ㅖ ("앤트로픽" and "엔트로픽").
+ */
+function foldVowel(char: string): string {
+  const code = char.codePointAt(0) ?? 0
+  if (code < SYLLABLE_BASE || code > SYLLABLE_LAST) return char
+  // 중성 순서: ㅏ0 ㅐ1 ㅑ2 ㅒ3 ㅓ4 ㅔ5 ㅕ6 ㅖ7 / Medial order
+  const medial = Math.floor(((code - SYLLABLE_BASE) % PER_INITIAL) / FINALS)
+  return medial === 1 || medial === 3 ? String.fromCodePoint(code + 4 * FINALS) : char
+}
+
+/**
+ * 질의 한 글자가 이름 한 글자와 맞는가 — 같은 글자(ㅐ와 ㅔ는 구분하지 않는다)이거나, 질의가 초성 자모이고 이름 글자의
+ * 초성과 같으면 맞는다.
+ * Does one query character match one name character: equal (ㅐ and ㅔ count as one), or the query is an initial jamo equal
+ * to the name character's initial.
  */
 function charMatches(nameChar: string, queryChar: string): boolean {
-  if (nameChar === queryChar) return true
+  if (foldVowel(nameChar) === foldVowel(queryChar)) return true
   return CHOSEONG_SET.has(queryChar) && initialOf(nameChar) === queryChar
 }
 

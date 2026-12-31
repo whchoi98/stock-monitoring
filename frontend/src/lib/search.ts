@@ -1,6 +1,6 @@
 /**
- * 종목 검색 — 시세 유니버스(US 100 + KR 100)를 심볼·영문 종목명·한글 종목명(음절·초성·혼합)으로 걸러 순위를 매기는 순수 함수.
- * Symbol search: a pure function that filters and ranks the quote universe (US 100 + KR 100) by symbol, Latin name and
+ * 종목 검색 — 시세 유니버스(두 시장 전 종목)를 심볼·영문 종목명·한글 종목명(음절·초성·혼합)으로 걸러 순위를 매기는 순수 함수.
+ * Symbol search: a pure function that filters and ranks the quote universe (both markets) by symbol, Latin name and
  * Korean name (syllables, initials, or the mixed forms an IME emits).
  *
  * 순위: 심볼 정확 일치 > 심볼 접두 > 종목명(영문 또는 한글) 접두 > 종목명·심볼 포함. 같은 순위 안에서는 심볼 사전순.

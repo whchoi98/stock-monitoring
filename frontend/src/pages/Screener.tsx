@@ -1,6 +1,6 @@
 /**
- * 종목 찾기 — 미리 정한 조건으로 100종목을 좁힌다. 시장과 조건은 주소에 남아 공유하거나 되돌아올 수 있다.
- * The screener narrows a market's hundred stocks by preset. Market and preset live in the address, so a view can be
+ * 종목 찾기 — 미리 정한 조건으로 한 시장의 종목을 좁힌다. 시장과 조건은 주소에 남아 공유하거나 되돌아올 수 있다.
+ * The screener narrows one market's stocks by preset. Market and preset live in the address, so a view can be
  * shared or returned to.
  */
 import { useQueryClient } from '@tanstack/react-query'

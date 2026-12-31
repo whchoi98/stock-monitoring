@@ -9,8 +9,8 @@ interface Snapshot {
   overview: { data: { indicators: { symbol: string; name: string }[] } }
 }
 
-// 200종목과 지표 전체를 담은 스냅샷 — 새 업종이 이름 없이 들어오면 여기서 드러난다
-// A snapshot with all 200 stocks and every indicator, so a new sector without a label shows up here
+// 전 종목과 지표 전체를 담은 스냅샷 — 새 업종이 이름 없이 들어오면 여기서 드러난다
+// A snapshot with every stock and every indicator, so a new sector without a label shows up here
 const snapshot = JSON.parse(market) as Snapshot
 const HANGUL = /[가-힣]/
 

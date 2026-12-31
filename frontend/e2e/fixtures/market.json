@@ -1777,6 +1777,19 @@
         "currency": "USD",
         "sector": "Utilities",
         "market_cap": 100277141504.0
+      },
+      {
+        "symbol": "ANT",
+        "name": "Anthropic, PBC",
+        "name_ko": "앤트로픽",
+        "price": 144.93,
+        "change": -8.439999999999998,
+        "change_pct": -5.503031883679988,
+        "volume": 29759325,
+        "market": "us",
+        "currency": "USD",
+        "sector": "Technology",
+        "market_cap": 1937227382784.0
       }
     ]
   },

@@ -43,12 +43,32 @@ it('종목이 없으면 묶음을 제안하고 고르면 주소에 담는다 / o
   expect(address()).toBe('/compare?s=NVDA,AVGO,005930.KS,000660.KS')
 })
 
-it('관심 종목이 둘 이상이면 앞의 네 개로 시작할 수 있다 / starts from the first four watched stocks', () => {
-  watchlistStore.set(['AAPL', 'MSFT', 'KO', 'V', 'MA'])
+it.each([
+  ['미국 대형 기술주', 'AAPL,MSFT,GOOGL,AMZN,NVDA'],
+  ['생성형 AI', 'ANT,AMZN,GOOGL,MSFT,META'],
+])('%s 묶음은 다섯 종목을 모두 비교한다 / the set compares all five', (label, symbols) => {
+  stubApi(API)
+  renderPage(<Compare />, '/compare')
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }))
+  expect(address()).toBe(`/compare?s=${symbols}`)
+})
+
+it('뒤늦게 상장한 종목이 비교 기간을 줄이면 이유를 밝힌다 / says why a late listing shortens the comparison', async () => {
+  const early = chart('AAPL', [100, 110, 120])
+  early.candles[0].time = '2025-10-01'
+  stubApi({ ...API, '/api/stocks/AAPL/chart': early })
+  renderPage(<Compare />, '/compare?s=AAPL,MSFT')
+  expect(await screen.findByText(/마이크로소프트의 가격 자료가 이날부터 있어/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '마이크로소프트 빼기' }))
+  await waitFor(() => expect(screen.queryByText(/가격 자료가 이날부터 있어/)).toBeNull())
+})
+
+it('관심 종목이 둘 이상이면 앞의 다섯 개로 시작할 수 있다 / starts from the first five watched stocks', () => {
+  watchlistStore.set(['AAPL', 'MSFT', 'KO', 'V', 'MA', 'JPM'])
   stubApi(API)
   renderPage(<Compare />, '/compare')
   fireEvent.click(screen.getByRole('button', { name: /^관심 종목/ }))
-  expect(address()).toBe('/compare?s=AAPL,MSFT,KO,V')
+  expect(address()).toBe('/compare?s=AAPL,MSFT,KO,V,MA')
 })
 
 it('시작일부터의 등락률과 지표를 나란히 보인다 / shows returns from the start and the metrics side by side', async () => {

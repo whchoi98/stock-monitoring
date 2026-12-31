@@ -1,6 +1,6 @@
 /**
- * 종목 비교 — 최대 네 종목의 등락률 곡선과 지표를 나란히 놓는다. 종목과 기간은 주소에 있어 그대로 공유할 수 있다.
- * Compares up to four stocks: rebased return lines and metrics side by side. Stocks and period live in the address.
+ * 종목 비교 — 최대 다섯 종목의 등락률 곡선과 지표를 나란히 놓는다. 종목과 기간은 주소에 있어 그대로 공유할 수 있다.
+ * Compares up to five stocks: rebased return lines and metrics side by side. Stocks and period live in the address.
  *
  * 차트와 상세는 종목 화면과 같은 쿼리 키를 쓰므로 이미 본 종목은 다시 조회하지 않는다.
  * Charts and details share the stock screen's query keys, so a stock already viewed is not fetched again.
@@ -21,7 +21,7 @@ import { Spinner } from '../components/common/Spinner.tsx'
 import { SymbolSearch } from '../components/common/SymbolSearch.tsx'
 import { type ChartLine, CompareChart } from '../components/compare/CompareChart.tsx'
 import { CompareTable } from '../components/compare/CompareTable.tsx'
-import { assignSlots, MAX_COMPARE, normalize, parseSymbols, toSearch } from '../lib/compare.ts'
+import { assignSlots, lateStarters, MAX_COMPARE, normalize, parseSymbols, toSearch } from '../lib/compare.ts'
 import { changeClass, formatPct } from '../lib/format.ts'
 import { useWatchlist } from '../lib/watchlistStore.ts'
 
@@ -33,7 +33,8 @@ const PERIODS: { value: ChartPeriod; label: string }[] = [
 const DEFAULT_PERIOD: ChartPeriod = '3m'
 
 const SETS: { label: string; hint: string; symbols: string[] }[] = [
-  { label: '미국 대형 기술주', hint: '애플, 마이크로소프트, 알파벳, 엔비디아', symbols: ['AAPL', 'MSFT', 'GOOGL', 'NVDA'] },
+  { label: '미국 대형 기술주', hint: '애플, 마이크로소프트, 알파벳, 아마존, 엔비디아', symbols: ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA'] },
+  { label: '생성형 AI', hint: '앤트로픽, 아마존, 알파벳, 마이크로소프트, 메타', symbols: ['ANT', 'AMZN', 'GOOGL', 'MSFT', 'META'] },
   { label: '미국과 한국 반도체', hint: '엔비디아, 브로드컴, 삼성전자, SK하이닉스', symbols: ['NVDA', 'AVGO', '005930.KS', '000660.KS'] },
   { label: '자동차', hint: '테슬라, 현대차, 기아', symbols: ['TSLA', '005380.KS', '000270.KS'] },
   { label: '은행', hint: 'JP모건, 뱅크오브아메리카, KB금융, 신한지주', symbols: ['JPM', 'BAC', '105560.KS', '055550.KS'] },
@@ -128,10 +129,10 @@ function Comparison({ symbols, symbolKey, period, onChange }: ComparisonProps) {
       problem: failure === null ? null : failure instanceof ApiError && failure.status === 404 ? '지원하지 않는 종목' : '불러오지 못함',
     }
   })
-  const normalized = useMemo(
-    () => normalize(charts.items.flatMap((item) => (item.data === undefined ? [] : [item.data]))),
-    [charts.items],
-  )
+  const { normalized, late } = useMemo(() => {
+    const loaded = charts.items.flatMap((item) => (item.data === undefined ? [] : [item.data]))
+    return { normalized: normalize(loaded), late: lateStarters(loaded) }
+  }, [charts.items])
   const lines = new Map<string, ChartLine>(items.map((item) => [item.symbol, item]))
   const last = new Map(normalized.series.map((item) => [item.symbol, item.last]))
   const staleError = charts.items.find((item) => item.data !== undefined && item.error !== null)?.error ?? null
@@ -168,7 +169,9 @@ function Comparison({ symbols, symbolKey, period, onChange }: ComparisonProps) {
           <>
             <CompareChart data={normalized} lines={lines} />
             <p className="panel-note">
-              {normalized.dates[0]} 종가를 0%로 맞춘 등락률입니다. 통화가 다른 종목은 각자의 통화로 계산하며 환율 변동은 포함하지 않습니다.
+              {normalized.dates[0]} 종가를 0%로 맞춘 등락률입니다.
+              {late.length > 0 && ` ${items.filter((item) => late.includes(item.symbol)).map((item) => item.name).join(', ')}의 가격 자료가 이날부터 있어 다른 종목도 여기서 시작합니다.`}
+              {' '}통화가 다른 종목은 각자의 통화로 계산하며 환율 변동은 포함하지 않습니다.
             </p>
           </>
         ) : charts.isLoading ? (

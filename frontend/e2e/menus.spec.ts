@@ -1,6 +1,6 @@
 /** 종목 찾기, 비교, 글로벌, 캘린더, 포트폴리오 화면의 브라우저 회귀 / Browser regressions for the exploration screens */
 import { expect, test, type Page } from '@playwright/test'
-import { mockApi, type ApiState } from './fixtures.ts'
+import { LISTED, mockApi, type ApiState } from './fixtures.ts'
 
 const states = new WeakMap<Page, ApiState>()
 const errors = new WeakMap<Page, string[]>()
@@ -59,11 +59,11 @@ test('the screener hands selected stocks from both markets to the comparison', a
   states.get(page)!.distinctCharts = true
   await page.goto('/screener')
   const rows = page.locator('.screener-table tbody tr')
-  await expect(rows).toHaveCount(100)
+  await expect(rows).toHaveCount(LISTED.us)
   await page.getByRole('button', { name: /^고배당/ }).click()
   const dividend = await rows.count()
   expect(dividend).toBeGreaterThan(0)
-  expect(dividend).toBeLessThan(100)
+  expect(dividend).toBeLessThan(LISTED.us)
   await page.getByRole('button', { name: /^전체/ }).click()
   await page.getByRole('checkbox', { name: '엔비디아 비교에 추가' }).check()
   await page.getByRole('button', { name: '한국', exact: true }).click()
@@ -81,18 +81,26 @@ test('the screener hands selected stocks from both markets to the comparison', a
 })
 
 for (const theme of ['dark', 'light']) {
-  test(`four comparison lines keep their labels apart in the ${theme} theme`, async ({ page }, testInfo) => {
+  test(`five comparison lines keep their labels apart in the ${theme} theme`, async ({ page }, testInfo) => {
     states.get(page)!.distinctCharts = true
-    await page.goto('/compare?s=NVDA,AVGO,005930.KS,000660.KS')
-    await expect(page.locator('.cmp-line')).toHaveCount(4)
+    await page.goto('/compare')
+    await page.getByRole('button', { name: /^생성형 AI/ }).click()
+    await expect(page).toHaveURL('/compare?s=ANT,AMZN,GOOGL,MSFT,META')
+    await expect(page.locator('.cmp-line')).toHaveCount(5)
+    await expect(page.getByText(/앤트로픽의 가격 자료가 이날부터 있어/)).toBeVisible()
     await page.evaluate(value => { document.documentElement.dataset.theme = value }, theme)
     const labels = await page.locator('.cmp-ends li').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })))
     labels.sort((a, b) => a.top - b.top)
     for (let index = 1; index < labels.length; index++) expect(labels[index].top).toBeGreaterThanOrEqual(labels[index - 1].bottom - 1)
     const strokes = await page.locator('.cmp-line').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).stroke))
-    expect(new Set(strokes).size).toBe(4)
+    expect(new Set(strokes).size).toBe(5)
     await page.locator('.cmp-plot').hover({ position: { x: 300, y: 120 } })
     await page.screenshot({ path: testInfo.outputPath(`compare-${theme}.png`), fullPage: true })
+    for (const width of [820, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0)
+      await page.screenshot({ path: testInfo.outputPath(`compare-${theme}-${width}.png`), fullPage: true })
+    }
   })
 }
 
